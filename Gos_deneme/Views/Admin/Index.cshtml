@@ -1,6 +1,38 @@
-﻿namespace Gos_deneme.Views.Admin
-{
-    public class Index
-    {
-    }
+﻿@{
+    Layout = "~/Views/Shared/_LayoutAdmin.cshtml";
+    ViewData["Title"] = "Admin Anasayfa";
 }
+
+<div class="container mt-5">
+    <h2 class="text-center mb-4">📊 Admin Paneli Ana Sayfası</h2>
+
+    <div class="row text-center">
+        <div class="col-md-4 mb-3">
+            <div class="card border-success shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title text-success">💰 Bekleyen Ödemeler</h5>
+                    <p class="card-text fs-4">@ViewBag.BekleyenOdeme</p>
+                    <a href="/Admin/BekleyenOdemeler" class="btn btn-outline-success btn-sm">Görüntüle</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="card border-primary shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title text-primary">📦 Toplam Sipariş</h5>
+                    <p class="card-text fs-4">@ViewBag.SiparisSayisi</p>
+                    <a href="/Admin/Siparisler" class="btn btn-outline-success btn-sm">Görüntüle</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="card border-warning shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title text-warning">👤 Kullanıcı Sayısı</h5>
+                    <p class="card-text fs-4">@ViewBag.KullaniciSayisi</p>
+                    <a href="/Admin/KullaniciListesi" class="btn btn-outline-success btn-sm">Görüntüle</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

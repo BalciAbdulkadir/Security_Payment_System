@@ -1,8 +1,10 @@
+
 using Gos_deneme.Data;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using Gos_deneme.Models;
 using Gos_deneme.Services;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using QuestPDF.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -20,6 +22,11 @@ builder.Services.AddSession(); // <-- EKLENDÝ
 
 //Email servisi
 builder.Services.AddScoped<EmailService>();
+
+//PDF
+builder.Services.AddScoped<PdfService>();
+QuestPDF.Settings.License = LicenseType.Community;
+
 
 
 var app = builder.Build();

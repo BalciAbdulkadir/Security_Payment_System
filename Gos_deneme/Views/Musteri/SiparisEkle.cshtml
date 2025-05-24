@@ -1,0 +1,22 @@
+﻿@{
+    Layout = "~/Views/Shared/_LayoutMusteri.cshtml";
+    ViewData["Title"] = "Sipariş Ekle";
+}
+
+<div class="container mt-5">
+    <h3 class="text-center">📥 Sipariş Ekle</h3>
+    <p class="text-muted text-center">E-posta ile aldığınız Sipariş ID'yi girin:</p>
+
+    <form method="post" class="w-50 mx-auto mt-4">
+        <div class="mb-3">
+            <label for="siparisID" class="form-label">Sipariş ID</label>
+            <input type="number" class="form-control" id="siparisID" name="siparisID" required />
+        </div>
+        <button type="submit" class="btn btn-primary w-100">Siparişi Ekle</button>
+    </form>
+
+    @if (ViewBag.Mesaj != null)
+    {
+        <div class="alert alert-info text-center mt-4">@ViewBag.Mesaj</div>
+    }
+</div>

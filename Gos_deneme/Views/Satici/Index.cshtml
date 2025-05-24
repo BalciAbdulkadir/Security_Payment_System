@@ -1,13 +1,18 @@
 ﻿@{
     Layout = "~/Views/Shared/_LayoutSatici.cshtml";
+    
     ViewData["Title"] = "Satıcı Paneli";
 }
-
+<!-- BAKİYE: Sağ üst köşe -->
+<div class="position-absolute top-10 end-0 mt-3 me-4 bg-white px-3 py-2 rounded shadow-sm fw-semibold text-dark">
+    💰 <strong>Mevcut Bakiye:</strong> <span>@ViewBag.Bakiye ₺</span>
+</div>
 <div class="container mt-5">
     <div class="row">
         <div class="col-md-12 text-center mb-4">
             <h2 class="fw-bold">👋 Hoş Geldiniz, Satıcı Paneline Giriş Yaptınız</h2>
             <p class="text-muted">Siparişlerinizi yönetin, yeni siparişler oluşturun ve durum güncellemeleri yapın.</p>
+            
         </div>
     </div>
 
@@ -38,6 +43,7 @@
                     <h5 class="card-title">⚙️ Durum Güncelle</h5>
                     <p class="card-text">Sipariş durumlarını "Kargoya Verildi" olarak güncelleyin.</p>
                     <a href="@Url.Action("Siparislerim", "Satici")" class="btn btn-warning">Durum Güncelle</a>
+                    
                 </div>
             </div>
         </div>

@@ -16,6 +16,7 @@ namespace Gos_deneme.Services
             mail.To.Add(toEmail);
             mail.Subject = subject;
             mail.Body = body;
+            mail.IsBodyHtml = true;
 
             using (var smtp = new SmtpClient("smtp.gmail.com", 587))
             {
@@ -32,6 +33,16 @@ namespace Gos_deneme.Services
 
             await SendEmailAsync(toEmail, subject, body);
         }
+
+        //Sipariş Güncelleme
+        public async Task SiparisDurumuGuncelleMailGonder(string toEmail, int siparisId, string yeniDurum)
+        {
+            string subject = $"Sipariş #{siparisId} Durum Güncellemesi";
+            string body = $"Merhaba, \n\nSiparişinizin durumu '{yeniDurum}' olarak güncellenmiştir.\n\nTeşekkürler. İyi günler dileriz.";
+
+            await SendEmailAsync(toEmail, subject, body);
+        }
+
     }
 
 }

@@ -16,6 +16,6 @@ namespace Gos_deneme.Models
         public string? Ad { get; set; }
         public string? Soyad { get; set; }
 
-        
+        public decimal? Bakiye { get; set; } 
     }
 }

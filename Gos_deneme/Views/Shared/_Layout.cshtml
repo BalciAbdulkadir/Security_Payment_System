@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - Güvenli Ödeme Sistemi</title>
+    <title>@ViewData["Title"] - Güvenli Ödeme Sistemi</title> 
     <meta charset="utf-8" />
     <title>@ViewData["Title"] - Güvenli Ödeme Sistemi</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.5/dist/css/bootstrap.min.css" rel="stylesheet" />
@@ -32,6 +32,29 @@
                         </li>
                     </ul>
                 </div>
+            </div>
+            @{
+                var KullaniciID = Context.Session.GetString("KullaniciID");
+            }
+
+            <div class="collapse navbar-collapse justify-content-end">
+                <ul class="navbar-nav">
+                    @if (!string.IsNullOrEmpty(KullaniciID))
+                    {
+                        <li class="nav-item">
+                            <a class="nav-link btn btn-outline-primary mx-1" href="@Url.Action("BilgiGuncelleme", "Home")">Bilgilerimi Güncelle</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link btn btn-outline-danger" href="@Url.Action("CikisYap", "Auth")">Çıkış Yap</a>
+                        </li>
+                    }
+                    else
+                    {
+                        <li class="nav-item">
+                            <a class="nav-link btn btn-outline-success" href="@Url.Action("GirisYap", "Auth")">Giriş Yap</a>
+                        </li>
+                    }
+                </ul>
             </div>
         </nav>
     </header>

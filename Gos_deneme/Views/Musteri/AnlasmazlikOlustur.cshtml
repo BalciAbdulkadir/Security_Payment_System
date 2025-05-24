@@ -1,0 +1,20 @@
+@{
+    Layout = "~/Views/Shared/_LayoutMusteri.cshtml";
+    ViewData["Title"] = "Şikayet Oluştur";
+}
+
+<div class="container mt-5">
+    <h3 class="text-center mb-4">🚨 Sipariş #@ViewBag.SiparisID için Şikayet</h3>
+
+    <form method="post" asp-action="AnlasmazlikOlustur" asp-controller="Musteri">
+    <input type="hidden" name="siparisID" value="@ViewBag.SiparisID" />
+
+
+        <div class="mb-3">
+            <label class="form-label">Şikayet Nedeni</label>
+            <textarea name="neden" class="form-control" rows="4" required></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-danger w-100">Gönder</button>
+    </form>
+</div>

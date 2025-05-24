@@ -1,4 +1,6 @@
 ﻿@model List<Gos_deneme.Models.Siparisler>
+
+
 @{
     Layout = "~/Views/Shared/_LayoutMusteri.cshtml";
     ViewData["Title"] = "Siparişlerim";
@@ -20,9 +22,9 @@
                         <th scope="col">#</th>
                         <th scope="col">Sipariş Tarihi</th>
                         <th scope="col">Durum</th>
-                        <th scope="col">Detay</th> <!-- Yeni sütun -->
-   
-
+                        <th scope="col">Detay</th>
+                        <th scope="col">Şikayet</th>
+                        <th scope="col">Detaylar</th>
 
                     </tr>
                 </thead>
@@ -33,6 +35,14 @@
                             <th>@s.SiparisID</th>
                             <td>@s.SiparisTarih.ToString("dd.MM.yyyy")</td>
                             <td>@s.SiparisDurum</td>
+                            <td>@s.UrunAdi</td>
+                            <td>
+                                <a href="/Musteri/AnlasmazlikOlustur?siparisID=@s.SiparisID" class="btn btn-danger ">  Şikayet Et</a>
+                            </td>
+                            <td>
+                                <a href="/Musteri/Detay/@s.SiparisID" class="btn btn-sm btn-outline-primary">📄 Detaylar</a>
+                            </td>
+                            
                         </tr>
                     }
                 </tbody>

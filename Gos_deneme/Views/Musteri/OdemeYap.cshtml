@@ -1,0 +1,35 @@
+@{
+    Layout = "~/Views/Shared/_LayoutMusteri.cshtml";
+    ViewData["Title"] = "Ödeme Yap";
+}
+
+<div class="container mt-5">
+    <h3 class="text-center mb-4">💳 Sipariş #@ViewBag.SiparisID için Ödeme</h3>
+
+    <div class="card p-4 shadow-sm">
+        <form method="post" asp-action="OdemeYap" asp-controller="Musteri">
+            <input type="hidden" name="siparisID" value="@ViewBag.SiparisID" />
+
+            <div class="mb-3">
+                <label class="form-label">Kart Numarası</label>
+                <input type="text" name="kartNo" class="form-control" placeholder="1234 5678 9012 3456" required />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Son Kullanma Tarihi</label>
+                <input type="text" name="sonKullanmaTarih" class="form-control" placeholder="12/25" required />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">CVV</label>
+                <input type="text" name="cvv" class="form-control" placeholder="123" required />
+            </div>
+
+            <div class="mb-3">
+                <strong>Ödeme Tutarı: </strong> <span>@ViewBag.OdemeTutar ₺</span>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100">💰 Ödemeyi Tamamla</button>
+        </form>
+    </div>
+</div>

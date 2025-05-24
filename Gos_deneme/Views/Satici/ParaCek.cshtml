@@ -1,0 +1,23 @@
+﻿@{
+    Layout = "~/Views/Shared/_LayoutSatici.cshtml";
+    ViewData["Title"] = "Para Çek";
+}
+
+<div class="container mt-5">
+    <h3 class="text-center">💸 Para Çekme İşlemi</h3>
+
+    @if (ViewBag.Hata != null)
+    {
+        <div class="alert alert-danger text-center">@ViewBag.Hata</div>
+    }
+
+    <form method="post" class="mx-auto mt-4" style="max-width: 400px;">
+        
+        <div class="mb-3">
+            <label class="form-label">Çekmek İstediğiniz Tutar (₺)</label>
+            <input type="number" name="miktar" step="0.01" min="1" class="form-control" required />
+        </div>
+
+        <button type="submit" class="btn btn-warning w-100">💸 Çek</button>
+    </form>
+</div>

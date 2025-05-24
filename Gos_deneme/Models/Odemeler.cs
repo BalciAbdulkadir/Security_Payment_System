@@ -5,10 +5,14 @@ namespace Gos_deneme.Models
     public class Odemeler
     {
         [Key]
-        public int OdemeID { get; set; }
+       // public int OdemeID { get; set; }
         public int SiparisID { get; set; }
         public DateTime OdemeGun { get; set; }
         public decimal OdemeTutar { get; set; }
+
+        public string? KartNo { get; set; }
+        public string? SonKullanmaTarihi { get; set; }
+        public string? CVV { get; set; }
         public Siparisler Siparisler { get; set; }
     }
 }

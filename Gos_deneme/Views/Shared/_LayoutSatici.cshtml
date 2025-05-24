@@ -8,27 +8,55 @@
 </head>
 <body>
     <!-- ÜST MENÜ -->
+    @{
+        var KullaniciID = Context.Session.GetString("KullaniciID");
+    }
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
         <div class="container-fluid">
             <a class="navbar-brand" href="/Satici/Index">Satıcı Paneli</a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSat" aria-controls="navbarSat" aria-expanded="false" aria-label="Menüyü Aç/Kapat">
                 <span class="navbar-toggler-icon"></span>
             </button>
-
+            
             <div class="collapse navbar-collapse" id="navbarSat">
-                <ul class="navbar-nav ms-auto">
+                <ul class="navbar-nav ms-auto gap-2 align-items-center">
+                    
                     <li class="nav-item">
-                        <a class="nav-link" href="/Satici/Index">Anasayfa</a>
+                        <a class="nav-link btn btn-outline-primary mx-1" href="/Satici/Index">Anasayfa</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="/Satici/SiparisOlustur">Sipariş Oluştur</a>
+                        <a class="nav-link btn btn-outline-primary mx-1" href="/Satici/SiparisOlustur">Sipariş Oluştur</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="/Satici/Siparislerim">Siparişlerim</a>
+                        <a class="nav-link btn btn-outline-primary mx-1" href="/Satici/Siparislerim">Siparişlerim</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link text-warning" href="/Auth/CikisYap">Çıkış</a>
+                        <a class="nav-link btn btn-outline-primary mx-1" href="/Satici/ParaCek">💸 Para Çek</a>
                     </li>
+                    @if (!string.IsNullOrEmpty(KullaniciID))
+                    {
+                        <li class="nav-item">
+                            <a class="nav-link btn btn-outline-primary mx-1" href="@Url.Action("BilgiGuncelleme", "Home")">Bilgilerimi Güncelle</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link btn btn-outline-danger" href="@Url.Action("CikisYap", "Auth")">Çıkış Yap</a>
+                        </li>
+                    }
+                     else
+                    {
+                        <li class="nav-item">
+                            <a class="nav-link btn btn-outline-success" href="@Url.Action("GirisYap", "Auth")">Giriş Yap</a>
+                        </li>
+                    }
+                    
+                    
+                </ul>
+            </div>
+            
+
+            <div class="collapse navbar-collapse justify-content-end">
+                <ul class="navbar-nav">
+                    
                 </ul>
             </div>
         </div>

@@ -20,6 +20,7 @@
                         <th scope="col">#</th>
                         <th scope="col">Sipariş Tarihi</th>
                         <th scope="col">Durum</th>
+                        <th scope="col">Ödeme İşlemi</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -29,7 +30,14 @@
                             <th>@s.SiparisID</th>
                             <td>@s.SiparisTarih.ToString("dd.MM.yyyy")</td>
                             <td>@s.SiparisDurum</td>
+                            <td>
+                                    <a href="/Musteri/OdemeYap/@s.SiparisID" class="btn btn-success btn-sm">
+                                        💳 Ödeme Yap
+                                    </a>
+                            </td>
+
                         </tr>
+                        
                     }
                 </tbody>
             </table>

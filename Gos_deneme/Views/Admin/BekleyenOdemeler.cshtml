@@ -1,0 +1,57 @@
+@model IEnumerable<dynamic>
+
+@using Gos_deneme.Helpers
+
+@{
+    Layout = "~/Views/Shared/_LayoutAdmin.cshtml"; 
+    ViewData["Title"] = "Onay Bekleyen Ödemeler";
+}
+
+<div class="container mt-5">
+    <h2 class="text-center mb-4">💳 Onay Bekleyen Ödemeler</h2>
+
+    @if (TempData["Mesaj"] != null)
+    {
+        <div class="alert alert-success text-center">@TempData["Mesaj"]</div>
+    }
+
+    @if (!Model.Any())
+    {
+        <div class="alert alert-info text-center">Hiç bekleyen ödeme bulunmamaktadır.</div>
+    }
+    else
+    {
+        <table class="table table-striped table-bordered">
+            <thead class="table-dark">
+                <tr>
+                    <th>Sipariş ID</th>
+                    <th>Tutar</th>
+                    <th>Ödeme Tarihi</th>
+                    <th>Kart No</th>
+                    <th>SKT</th>
+                    <th>CVV</th>
+                    <th>İşlem</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    var odeme = item.odeme;
+                    <tr>
+                        <td>@odeme.SiparisID</td>
+                        <td>@odeme.OdemeTutar ₺</td>
+                        <td>@odeme.OdemeGun.ToString("dd.MM.yyyy")</td>
+                        <td>@SifrelemeHelper.Decrypt(odeme.KartNo)</td>
+                        <td>@SifrelemeHelper.Decrypt(odeme.SonKullanmaTarihi)</td>
+                        <td>@SifrelemeHelper.Decrypt(odeme.CVV)</td>
+                        <td>
+                            <a href="/Admin/Onayla?siparisID=@odeme.SiparisID" class="btn btn-success btn-sm">
+                                ✔ Onayla
+                            </a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>

@@ -1,0 +1,36 @@
+﻿@model List<Gos_deneme.Models.Kullaniciler>  
+
+@{
+    Layout = "~/Views/Shared/_LayoutAdmin.cshtml";
+    ViewData["Title"] = "Kullanıcılar";
+}
+
+<h2>Toplam Kullanıcılar</h2>
+
+<table class="table table-striped table-bordered">
+    <thead class="table-dark">
+        <tr>
+            <th>Kullanıcı ID</th>
+            <th>Kullanıcı Adı</th>
+            <th>Ad</th>
+            <th>Soyad</th>
+            <th>Email</th>
+            <th>Rol</th>
+            
+        </tr>
+    </thead>
+    <tbody>
+    @foreach(var kullanici in Model)
+    {
+        <tr>
+            <td>@kullanici.KullaniciID</td>
+            <td>@kullanici.KullaniciAdi </td>
+            <td>@kullanici.Ad</td>
+            <td>@kullanici.Soyad</td>
+            <td>@kullanici.Email</td>
+            <td>@kullanici.Rol</td>
+            
+        </tr>
+    }
+    </tbody>
+</table>
