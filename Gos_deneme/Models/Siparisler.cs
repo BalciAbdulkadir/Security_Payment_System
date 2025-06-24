@@ -27,6 +27,8 @@ public class Siparisler
     [EmailAddress]
     public string? Email { get; set; }
 
+    public bool MusteriOnay { get; set; } 
+
     public ICollection<Odemeler>? Odemeler { get; set; }
     public ICollection<Anlasmazliklar>? Anlasmazliklar { get; set; }
 }

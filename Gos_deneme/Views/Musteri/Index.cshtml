@@ -1,5 +1,5 @@
 ﻿@model List<Gos_deneme.Models.Siparisler>
-
+@await Html.PartialAsync("_BildirimPanel")
 
 @{
     Layout = "~/Views/Shared/_LayoutMusteri.cshtml";
@@ -22,9 +22,11 @@
                         <th scope="col">#</th>
                         <th scope="col">Sipariş Tarihi</th>
                         <th scope="col">Durum</th>
+                        <th scope="col">Ödeme Durumu</th>
                         <th scope="col">Detay</th>
                         <th scope="col">Şikayet</th>
                         <th scope="col">Detaylar</th>
+                        <th scope="col">Alışveriş Onayı</th>
 
                     </tr>
                 </thead>
@@ -35,6 +37,7 @@
                             <th>@s.SiparisID</th>
                             <td>@s.SiparisTarih.ToString("dd.MM.yyyy")</td>
                             <td>@s.SiparisDurum</td>
+                            <td>@s.OdemeDurumu</td>
                             <td>@s.UrunAdi</td>
                             <td>
                                 <a href="/Musteri/AnlasmazlikOlustur?siparisID=@s.SiparisID" class="btn btn-danger ">  Şikayet Et</a>
@@ -42,7 +45,19 @@
                             <td>
                                 <a href="/Musteri/Detay/@s.SiparisID" class="btn btn-sm btn-outline-primary">📄 Detaylar</a>
                             </td>
-                            
+                            <td>
+                                @if (s.MusteriOnay == true)
+                                {
+                                    <span class="badge bg-success">Onaylandı</span>
+                                }
+                                else
+                                {
+                                    <form asp-action="MusteriOnayla" asp-controller="Musteri" method="post">
+                                        <input type="hidden" name="siparisId" value="@s.SiparisID" />
+                                        <button type="submit" class="btn btn-sm btn-success">Teslim Aldım</button>
+                                    </form>
+                                }
+                            </td>
                         </tr>
                     }
                 </tbody>

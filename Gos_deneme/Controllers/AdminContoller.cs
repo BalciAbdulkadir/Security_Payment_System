@@ -2,153 +2,150 @@
 using Gos_deneme.Models;
 using Microsoft.AspNetCore.Mvc;
 using Gos_deneme.Services;
+using System.Linq;
 
+// Admin paneliyle ilgili tüm işlemleri yöneten ana controller.
 public class AdminController : Controller
 {
+    // Veritabanı bağlantısı için context nesnesi.
     private readonly MyDbContext _context;
+    // PDF oluşturma servisi.
     private readonly PdfService _pdfService;
 
+    // Gerekli servisleri dependency injection ile constructor'da alır.
     public AdminController(MyDbContext context, PdfService pdfService)
     {
         _context = context;
         _pdfService = pdfService;
     }
 
+    // Admin panelinin ana sayfasını (dashboard) oluşturur.
+    // Genel istatistikleri (bekleyen ödeme, toplam sipariş vs.) hesaplar ve View'e gönderir.
     public IActionResult Index()
     {
-        var bekleyenOdemeSayisi = _context.Siparisler.Count(s => s.OdemeDurumu == " Admin Onayı bekleniyor");
+        // Onay bekleyen siparişlerin sayısını alır.
+        var bekleyenOdemeSayisi = _context.Siparisler.Count(s => s.OdemeDurumu == "Müşteri onayı bekleniyor");
+        // Sistemdeki toplam sipariş sayısını alır.
         var toplamSiparis = _context.Siparisler.Count();
+        // Sistemdeki toplam kullanıcı sayısını alır.
         var toplamKullanici = _context.Kullaniciler.Count();
 
+        // Bu istatistikleri, View tarafında kullanılmak üzere ViewBag'e atar.
         ViewBag.BekleyenOdeme = bekleyenOdemeSayisi;
         ViewBag.SiparisSayisi = toplamSiparis;
         ViewBag.KullaniciSayisi = toplamKullanici;
 
         return View();
-
     }
-    // Tüm siparişleri listele
+
+    // Sistemdeki tüm siparişleri listeleyen sayfayı döndürür.
     public IActionResult Siparisler()
     {
+        // Siparişler tablosundaki tüm kayıtları listeler.
         var siparisler = _context.Siparisler.ToList();
         return View(siparisler);
     }
-    //Kullanıcıları listele
+
+    // Sistemdeki tüm kullanıcıları listeleyen sayfayı döndürür.
     public IActionResult KullaniciListesi()
     {
-        var kullanicilar = _context.Kullaniciler.ToList(); // Kullanicilar senin kullanıcı tablon
+        // Kullanicilar tablosundaki tüm kayıtları listeler.
+        var kullanicilar = _context.Kullaniciler.ToList();
         return View(kullanicilar);
     }
 
-
-    // 🟡 Onay bekleyen ödemeleri listele
+    // Onay bekleyen ödemeleri özel olarak listeleyen sayfayı döndürür.
     public IActionResult BekleyenOdemeler()
     {
+        // Odemeler ve Siparisler tablolarını birleştirir (join).
+        // Sadece ödeme durumu "Admin Onayı bekleniyor" VE müşteri onayı "true" olan kayıtları filtreler.
         var liste = _context.Odemeler
             .Join(_context.Siparisler,
-                  o => o.SiparisID,
-                  s => s.SiparisID,
-                  (o, s) => new { odeme = o, siparis = s })
-            .Where(x => x.siparis.OdemeDurumu == "Admin Onayı bekleniyor")
-
+                  odeme => odeme.SiparisID,
+                  siparis => siparis.SiparisID,
+                  (odeme, siparis) => new { odeme, siparis })
+            .Where(x => x.siparis.OdemeDurumu == "Müşteri onayı bekleniyor" && x.siparis.MusteriOnay == true)
             .ToList();
 
         return View(liste);
     }
 
-    // ✅ Ödemeyi onayla
-    public IActionResult Onayla(int siparisID)
-    {
-        
-            var siparis = _context.Siparisler.FirstOrDefault(s => s.SiparisID == siparisID);
-            if (siparis == null)
-            {
-                TempData["Hata"] = "Sipariş bulunamadı.";
-                return RedirectToAction("BekleyenOdemeler");
-            }
-
-            siparis.OdemeDurumu = "Ödendi Onaylandı";
-
-            // 🔐 Satıcıya tutar aktarımı
-            if (siparis.SaticiID != null)
-            {
-                var satici = _context.Kullaniciler.FirstOrDefault(k => k.KullaniciID == siparis.SaticiID);
-                var admin = _context.Kullaniciler.FirstOrDefault(k => k.Rol == "Admin");
-            if (satici != null)
-                {
-                    satici.Bakiye = (satici.Bakiye ?? 0) + (siparis.OdemeTutar-siparis.OdemeTutar/100*2); 
-                    admin.Bakiye = (admin.Bakiye ?? 0) + (siparis.OdemeTutar / 100 * 2); // Admin komisyonu %2
-            }
-            }
-
-            // 🔁 TEK SaveChanges
-            _context.SaveChanges();
-
-            TempData["Mesaj"] = $"Sipariş #{siparisID} onaylandı ve tutar satıcıya aktarıldı.";
-            return RedirectToAction("BekleyenOdemeler");
-        
-    }
+    // Sistemdeki tüm anlaşmazlıkları listeleyen sayfayı döndürür.
     public IActionResult Anlasmazliklar()
     {
+        // Anlasmazliklar ve Siparisler tablolarını birleştirir.
+        // İhtiyaç duyulan alanları seçerek yeni bir anonim tip oluşturur.
         var liste = _context.Anlasmazliklar
             .Join(_context.Siparisler,
-                  a => a.SiparisID,
-                  s => s.SiparisID,
-                  (a, s) => new
+                  anlasmazlik => anlasmazlik.SiparisID,
+                  siparis => siparis.SiparisID,
+                  (anlasmazlik, siparis) => new
                   {
-                      a.AnlasmazlikID,
-                      a.SiparisID,
-                      s.SaticiID,
-                      s.MusteriID,
-                      a.AnlasmazlikTarih,
-                      a.AnlasmazlikNedeni,
-                      a.AnlasmazlikDurumu
+                      anlasmazlik.AnlasmazlikID,
+                      anlasmazlik.SiparisID,
+                      siparis.SaticiID,
+                      siparis.MusteriID,
+                      anlasmazlik.AnlasmazlikTarih,
+                      anlasmazlik.AnlasmazlikNedeni,
+                      anlasmazlik.AnlasmazlikDurumu
                   })
-            .OrderByDescending(x => x.AnlasmazlikTarih)
+            .OrderByDescending(x => x.AnlasmazlikTarih) // Kayıtları tarihe göre en yeniden eskiye sıralar.
             .ToList();
 
         return View(liste);
     }
-public IActionResult AnlasmazlikCoz(int id)
-{
-    var kayit = _context.Anlasmazliklar.FirstOrDefault(a => a.AnlasmazlikID == id);
-    if (kayit != null)
+
+    // Belirli bir anlaşmazlığın durumunu "Çözüldü" olarak günceller.
+    public IActionResult AnlasmazlikCoz(int id)
     {
-        kayit.AnlasmazlikDurumu = "Çözüldü";
-        _context.SaveChanges();
-        TempData["Mesaj"] = $"Anlaşmazlık #{id} çözüldü olarak işaretlendi.";
+        // İlgili ID'ye sahip anlaşmazlık kaydını bulur.
+        var kayit = _context.Anlasmazliklar.FirstOrDefault(a => a.AnlasmazlikID == id);
+        if (kayit != null)
+        {
+            // Durumu günceller ve veritabanına kaydeder.
+            kayit.AnlasmazlikDurumu = "Çözüldü";
+            _context.SaveChanges();
+            // Kullanıcıya başarılı olduğuna dair bir mesaj gösterir.
+            TempData["SuccessMessage"] = $"Anlaşmazlık #{id} çözüldü olarak işaretlendi.";
+        }
+
+        // Kullanıcıyı tekrar anlaşmazlıklar listesine yönlendirir.
+        return RedirectToAction("Anlasmazliklar");
     }
 
-    return RedirectToAction("Anlasmazliklar");
-}
-    //Raporlama PDF
+    // Belirli bir siparişin detaylarını PDF olarak oluşturur ve indirir.
     public IActionResult SiparisPdf(int id)
     {
         var siparis = _context.Siparisler.FirstOrDefault(s => s.SiparisID == id);
         if (siparis == null) return NotFound();
 
-        // Sipariş satırlarını veritabanından çekiyoruz (örnek)
+        // PDF'te gösterilecek sipariş satırlarını veritabanından çeker ve yeni bir modele dönüştürür.
         var satirlar = _context.Siparisler
-                      .Where(d => d.SiparisID == id)
-                      .Select(d => new SiparisSatiri
-                      {
-                          SiparisID = d.SiparisID,
-                          MusteriID = d.MusteriID,
-                          SaticiID = d.SaticiID,
-                          UrunAdi = d.UrunAdi,
-                          SiparisDurum = d.SiparisDurum,
-                          SiparisTarihi= d.SiparisTarih.ToString("dd/MM/yyyy"),
-                          Fiyat = d.OdemeTutar
-                      }).ToList();
+                                .Where(d => d.SiparisID == id)
+                                .Select(d => new SiparisSatiri
+                                {
+                                    SiparisID = d.SiparisID,
+                                    MusteriID = d.MusteriID,
+                                    SaticiID = d.SaticiID,
+                                    UrunAdi = d.UrunAdi,
+                                    SiparisDurum = d.SiparisDurum,
+                                    SiparisTarihi = d.SiparisTarih.ToString("dd/MM/yyyy"),
+                                    Fiyat = d.OdemeTutar
+                                }).ToList();
 
         string baslik = $"Sipariş #{siparis.SiparisID} Raporu";
 
+        // PDF servisini kullanarak PDF dosyasını byte dizisi olarak oluşturur.
         byte[] pdfBytes = _pdfService.PdfOlustur(baslik, satirlar);
 
+        // Oluşturulan PDF'i kullanıcıya dosya olarak döndürür.
         return File(pdfBytes, "application/pdf", $"siparis_{siparis.SiparisID}.pdf");
     }
+
+    // Sistemdeki tüm siparişleri içeren genel bir raporu PDF olarak oluşturur.
     public IActionResult TumSiparislerPdf()
     {
+        // Tüm siparişleri, PDF'te kullanılacak özet bir modele dönüştürerek çeker.
         var siparisler = _context.Siparisler.Select(s => new SiparisGenelSatiri
         {
             SiparisID = s.SiparisID,
@@ -156,17 +153,15 @@ public IActionResult AnlasmazlikCoz(int id)
             SaticiID = s.SaticiID,
             SiparisDurumu = s.SiparisDurum,
             OdemeDurumu = s.OdemeDurumu,
-            OdemeTutar = s.OdemeTutar ?? 0m
+            OdemeTutar = s.OdemeTutar ?? 0m // Eğer OdemeTutar null ise 0 olarak ayarla.
         }).ToList();
 
         string baslik = "Tüm Siparişler Raporu";
 
+        // PDF servisini kullanarak raporu oluşturur.
         byte[] pdfBytes = _pdfService.TumSiparislerPdfOlustur(baslik, siparisler);
 
+        // Oluşturulan PDF'i kullanıcıya dosya olarak döndürür.
         return File(pdfBytes, "application/pdf", "tum_siparisler_raporu.pdf");
     }
-
-
 }
-
-

@@ -1,4 +1,5 @@
 ﻿@model Gos_deneme.Models.Siparisler
+@await Html.PartialAsync("_BildirimPanel")
 @{
     Layout = "~/Views/Shared/_LayoutSatici.cshtml";
     ViewData["Title"] = "Sipariş Durumu Güncelle";
@@ -10,7 +11,7 @@
             <h4>📦 Sipariş Durumu Güncelle</h4>
         </div>
         <div class="card-body">
-            <form asp-action="DurumGuncelle" method="post">
+            <form asp-action="DurumGuncelle" method="post" autocomplete="off">
                 <input type="hidden" name="SiparisID" value="@Model.SiparisID" />
 
                 <div class="mb-3">

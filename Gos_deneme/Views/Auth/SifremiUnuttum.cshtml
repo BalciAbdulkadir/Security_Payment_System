@@ -2,21 +2,12 @@
     ViewData["Title"] = "Şifremi Unuttum";
 }
 
-<h2 class="text-center mb-4">🔑 Şifremi Unuttum</h2>
+<h2 class="text-center mb-4 text-primary">🔐 Şifremi Unuttum</h2>
 
-@if (ViewBag.Hata != null)
-{
-    <div class="alert alert-danger text-center">@ViewBag.Hata</div>
-}
-else if (ViewBag.Basarili != null)
-{
-    <div class="alert alert-success text-center">@ViewBag.Basarili</div>
-}
-
-<form asp-action="SifremiUnuttum" method="post" class="mx-auto" style="max-width: 400px;">
-    <div class="form-group">
-        <label for="email">Kayıtlı E-posta Adresiniz</label>
-        <input type="email" name="email" class="form-control" required />
+<form asp-action="SifremiUnuttum" method="post" class="mx-auto border rounded p-4 shadow-sm" style="max-width: 400px;">
+    <div class="mb-3">
+        <label for="email" class="form-label">Kayıtlı E-posta Adresiniz</label>
+        <input type="email" name="email" class="form-control" placeholder="ornek@eposta.com" required />
     </div>
-    <button type="submit" class="btn btn-primary btn-block mt-3">Şifremi Gönder</button>
+    <button type="submit" class="btn btn-primary w-100">📩 Kod Gönder</button>
 </form>

@@ -10,8 +10,13 @@ namespace Gos_deneme.Models
         public int? KullaniciID { get; set; }
         public string? KullaniciAdi { get; set; }
         public string? Email { get; set; }
+
+        [Required]
+        [MinLength(6, ErrorMessage = "Şifre en az 6 karakter olmalıdır.")]
         public string? Password { get; set; }
         public string? Rol { get; set; }
+        public int ? MusteriID { get; set; } // Eğer müşteri ise, siparişleri bulmak için kullanılacak
+        public int ? SaticiID { get; set; } // Eğer satıcı ise, siparişleri bulmak için kullanılacak
 
         public string? Ad { get; set; }
         public string? Soyad { get; set; }

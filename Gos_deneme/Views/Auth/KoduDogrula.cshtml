@@ -1,0 +1,27 @@
+﻿@await Html.PartialAsync("_BildirimPanel")
+
+@{
+    ViewData["Title"] = "Kodu Doğrula";
+}
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card shadow">
+                <div class="card-header bg-warning text-white text-center">
+                    <h4>Kodu Doğrula</h4>
+                </div>
+                <div class="card-body">
+                    <form method="post" autocomplete="off">
+                        <div class="mb-3">
+                            <label for="kod" class="form-label">E-posta adresinize gelen doğrulama kodunu girin</label>
+                            <input type="text" class="form-control" id="kod" name="kod" required />
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">Doğrula</button>
+                    </form>
+                    <p class="text-danger mt-2">@ViewBag.Hata</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

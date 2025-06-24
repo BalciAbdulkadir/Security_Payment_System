@@ -1,14 +1,76 @@
-﻿@{
+﻿@await Html.PartialAsync("_BildirimPanel")
+
+@{
     ViewData["Title"] = "Ana Sayfa";
     Layout = "_Layout";
 }
 
+<style>
+    /* Evrensel box-sizing kuralı - Her zaman bunu kullanmalısınız */
+    *, *::before, *::after {
+        box-sizing: border-box;
+    }
+
+    /* Sayfanın yatayda kaymasını engellemek için */
+    html, body {
+        overflow-x: hidden; /* Yatay kaydırmayı engelle */
+        height: 100%;
+        margin: 0;
+        padding: 0; /* body'nin varsayılan padding'ini de sıfırlayalım */
+    }
+
+    body {
+        position: relative;
+        min-height: 100vh;
+    }
+
+    /* main içeriğinin footer ile çakışmaması için padding */
+    main {
+        flex: 1;
+        /* Padding'i alt bilginin yaklaşık yüksekliğine göre ayarlayın.
+               Bu değeri alt bilginizin içeriğine ve tasarımına göre optimize etmelisiniz. */
+        padding-bottom: 120px; /* Deneme için 120px, daha fazla ise artırılabilir. */
+    }
+
+    footer.index-page-footer { /* Bu footera özel bir sınıf vererek sadece bunu etkileyeceğiz */
+        position: absolute;
+        bottom: 0;
+        width: 100vw; /* Viewport genişliğinin %100'ü */
+        left: 0; /* Sol taraftaki boşluğu sıfırla */
+        background-color: #1a1a1a; /* Koyu moda uygun bir arka plan rengi */
+        color: #b0b0b0; /* Koyu moda uygun metin rengi */
+        padding: 1.5rem 0; /* Üst ve alttan iç dolgu, sağdan soldan sıfırla */
+        border-top: 1px solid #333; /* Üst çizgi */
+        text-align: center; /* Metni ortala */
+    }
+
+        /* Footer içeriğinin de kenarlara yaslanması için */
+        footer.index-page-footer p {
+            color: #b0b0b0 !important; /* !important ekledik çünkü Bootstrap'in .text-muted sınıfı baskın gelebilir */
+            margin-bottom: 0; /* P etiketinin varsayılan alt boşluğunu kaldırırız */
+            padding: 0 15px; /* İçeriğin kenarlardan hafifçe boşluk bırakması için */
+        }
+
+</style>
+
 <div class="text-center mt-5">
     <h1 class="display-4">Ödeme Sistemine Hoşgeldiniz</h1>
     <p class="lead">Satıcılar ile müşteriler arasında güvenli alışveriş platformu</p>
-
+    
     <div class="mt-4">
         <a href="/Auth/GirisYap" class="btn btn-primary btn-lg me-2">Giriş Yap</a>
         <a href="/Auth/KayitOl" class="btn btn-outline-success btn-lg">Kayıt Ol</a>
     </div>
+
+
+    <p class="lead mt-5 ">
+        Ödeme işlemlerinizi hızlı ve güvenli bir şekilde yapmak için lütfen kaydolunuz. Eğer kayıtlı iseniz lütfen giriş yapınız.
+    </p>
 </div>
+
+<footer class="index-page-footer">
+    <p>
+        📞 İletişim: odemesistemi61@gmail.com | ☎️ 0541 815 66 61 <br />
+        Adres: KTÜ Akçaabat Yerleşkesi Trabzon Meslek Yüksekokulu, Akçaabat/Trabzon | &copy; 2025 - Güvenli Ödeme Sistemi
+    </p>
+</footer>

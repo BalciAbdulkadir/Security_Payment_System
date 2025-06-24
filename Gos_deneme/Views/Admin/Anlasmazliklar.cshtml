@@ -1,62 +1,123 @@
 @model IEnumerable<dynamic>
-    
-    
+
+    
+
+    
+
 @{
-    Layout = "~/Views/Shared/_LayoutAdmin.cshtml";
-    ViewData["Title"] = "Anlaşmazlıklar";
+
+    Layout = "~/Views/Shared/_LayoutAdmin.cshtml";
+
+    ViewData["Title"] = "Anlaşmazlıklar";
+
 }
 
-<div class="container mt-5">
-    <h3 class="text-center mb-4">🛠 Anlaşmazlık Yönetimi</h3>
 
-    @if (!Model.Any())
-    {
-        <div class="alert alert-info text-center">Hiç anlaşmazlık bulunmamaktadır.</div>
-    }
-    else
-    {
-        <table class="table table-bordered table-striped">
-            <thead class="table-dark">
-                <tr>
-                    <th>ID</th>
-                    <th>Sipariş ID</th>
-                    <th>Tarih</th>
-                    <th>Neden</th>
-                    <th>Durum</th>
-                    <th>İşlem</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var a in Model)
-                {
-                    <tr>
-                        <td>@a.AnlasmazlikID</td>
-                        <td>@a.SiparisID</td>
-                        <td>@a.AnlasmazlikTarih.ToString("dd.MM.yyyy HH:mm")</td>
-                        <td>@a.AnlasmazlikNedeni</td>
-                        <td>
-                            @if (a.AnlasmazlikDurumu == "Beklemede")
-                            {
-                                <span class="badge bg-warning text-dark">Beklemede</span>
-                            }
-                            else
-                            {
-                                <span class="badge bg-success">Çözüldü</span>
-                            }
-                        </td>
-                        <td>
-                            @if (a.AnlasmazlikDurumu == "Beklemede")
-                            {
-                                <a href="/Admin/AnlasmazlikCoz/@a.AnlasmazlikID" class="btn btn-success btn-sm">✔ Çözüldü Olarak İşaretle</a>
-                            }
-                            else
-                            {
-                                <span class="text-muted">✅</span>
-                            }
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    }
+
+<div class="container mt-5">
+
+    <h3 class="text-center mb-4">🛠 Anlaşmazlık Yönetimi</h3>
+
+
+
+    @if (!Model.Any())
+
+    {
+
+        <div class="alert alert-info text-center">Hiç anlaşmazlık bulunmamaktadır.</div>
+
+    }
+
+    else
+
+    {
+
+        <table class="table table-bordered table-striped">
+
+            <thead class="table-dark">
+
+                <tr>
+
+                    <th>ID</th>
+
+                    <th>Sipariş ID</th>
+
+                    <th>Tarih</th>
+
+                    <th>Neden</th>
+
+                    <th>Durum</th>
+
+                    <th>İşlem</th>
+
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                @foreach (var a in Model)
+
+                {
+
+                    <tr>
+
+                        <td>@a.AnlasmazlikID</td>
+
+                        <td>@a.SiparisID</td>
+
+                        <td>@a.AnlasmazlikTarih.ToString("dd.MM.yyyy HH:mm")</td>
+
+                        <td>@a.AnlasmazlikNedeni</td>
+
+                        <td>
+
+                            @if (a.AnlasmazlikDurumu == "Beklemede")
+
+                            {
+
+                                <span class="badge bg-warning text-dark">Beklemede</span>
+
+                            }
+
+                            else
+
+                            {
+
+                                <span class="badge bg-success">Çözüldü</span>
+
+                            }
+
+                        </td>
+
+                        <td>
+
+                            @if (a.AnlasmazlikDurumu == "Beklemede")
+
+                            {
+
+                                <a href="/Admin/AnlasmazlikCoz/@a.AnlasmazlikID" class="btn btn-success btn-sm">✔ Çözüldü Olarak İşaretle</a>
+
+                            }
+
+                            else
+
+                            {
+
+                                <span class="text-muted">✅</span>
+
+                            }
+
+                        </td>
+
+                    </tr>
+
+                }
+
+            </tbody>
+
+        </table>
+
+    }
+
 </div>

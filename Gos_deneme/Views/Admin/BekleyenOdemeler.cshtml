@@ -1,6 +1,7 @@
 @model IEnumerable<dynamic>
 
 @using Gos_deneme.Helpers
+@inject Gos_deneme.Helpers.SifrelemeHelper SifrelemeServisi
 
 @{
     Layout = "~/Views/Shared/_LayoutAdmin.cshtml"; 
@@ -30,7 +31,7 @@
                     <th>Kart No</th>
                     <th>SKT</th>
                     <th>CVV</th>
-                    <th>İşlem</th>
+                    
                 </tr>
             </thead>
             <tbody>
@@ -41,14 +42,12 @@
                         <td>@odeme.SiparisID</td>
                         <td>@odeme.OdemeTutar ₺</td>
                         <td>@odeme.OdemeGun.ToString("dd.MM.yyyy")</td>
-                        <td>@SifrelemeHelper.Decrypt(odeme.KartNo)</td>
-                        <td>@SifrelemeHelper.Decrypt(odeme.SonKullanmaTarihi)</td>
-                        <td>@SifrelemeHelper.Decrypt(odeme.CVV)</td>
-                        <td>
-                            <a href="/Admin/Onayla?siparisID=@odeme.SiparisID" class="btn btn-success btn-sm">
-                                ✔ Onayla
-                            </a>
-                        </td>
+                        <td>@SifrelemeServisi.Decrypt(odeme.KartNo)</td>
+                        <td>@SifrelemeServisi.Decrypt(odeme.SonKullanmaTarihi)</td>
+                        <td>@SifrelemeServisi.Decrypt(odeme.CVV)</td>
+                        
+                            
+                        
                     </tr>
                 }
             </tbody>

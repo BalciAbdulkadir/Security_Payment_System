@@ -1,8 +1,12 @@
-﻿@{
+﻿@await Html.PartialAsync("_BildirimPanel")
+
+@{
     Layout = "_Layout";
     ViewData["Title"] = "Giriş Yap";
 }
-<div class="container mt-5">
+
+
+<main class="container mt-5">
     <div class="row justify-content-center">
         <div class="col-md-6">
             <div class="card shadow">
@@ -10,14 +14,14 @@
                     <h4>Giriş Yap</h4>
                 </div>
                 <div class="card-body">
-                    <form method="post">
+                    <form method="post" autocomplete="off">
                         <div class="mb-3">
-                            <label for="email" class="form-label">Email adresi</label>
-                            <input type="email" class="form-control" id="email" name="email" placeholder="ornek@mail.com" required />
+                            <label for="email" class="form-label">E Posta </label>
+                            <input type="email" class="form-control" id="email" name="email" placeholder="" required />
                         </div>
                         <div class="mb-3">
                             <label for="sifre" class="form-label">Şifre</label>
-                            <input type="password" class="form-control" id="sifre" name="sifre" placeholder="••••••" required />
+                            <input type="password" class="form-control" id="sifre" name="sifre" placeholder="" required />
                         </div>
                         <button type="submit" class="btn btn-success w-100">Giriş Yap</button>
                         <p class="text-danger mt-2">@ViewBag.Mesaj</p>
@@ -33,4 +37,6 @@
             </div>
         </div>
     </div>
-</div>
+</main>
+
+

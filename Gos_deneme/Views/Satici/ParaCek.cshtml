@@ -1,4 +1,5 @@
-﻿@{
+﻿@await Html.PartialAsync("_BildirimPanel")
+@{
     Layout = "~/Views/Shared/_LayoutSatici.cshtml";
     ViewData["Title"] = "Para Çek";
 }
@@ -10,8 +11,20 @@
     {
         <div class="alert alert-danger text-center">@ViewBag.Hata</div>
     }
+     
+    <form method="post" class="mx-auto mt-4" style="max-width: 400px;" autocomplete="off">
+        <div class="mb-3">
+            <label for="iban-display" class="form-label">IBAN Giriniz</label>
+            <div class="input-group">
+                <span class="input-group-text">TR</span>
 
-    <form method="post" class="mx-auto mt-4" style="max-width: 400px;">
+                @* Kullanıcının gördüğü ve yazdığı alan *@
+                <input type="text" id="iban-display" class="form-control" placeholder="XX XXXX XXXX XXXX XXXX XXXX XX" maxlength="30" required>
+
+                @* Form gönderildiğinde sunucuya gidecek olan asıl IBAN değerini tutar *@
+                <input type="hidden" id="iban-value" name="iban">
+            </div>
+        </div>
         
         <div class="mb-3">
             <label class="form-label">Çekmek İstediğiniz Tutar (₺)</label>

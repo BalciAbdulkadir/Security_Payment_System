@@ -4,45 +4,80 @@ using System.Threading.Tasks;
 
 namespace Gos_deneme.Services
 {
+    // Proje içindeki tüm e-posta gönderim işlemlerini merkezi olarak yöneten servis.
     public class EmailService
     {
+        
         private readonly string _fromAddress = "odemesistemi61@gmail.com";
-        private readonly string _appPassword = "mvlpxghifmogriws";
+        private readonly string _appPassword = "mvlpxghifmogriws"; // Bu, Google'ın "Uygulama Şifresi"dir.
 
+        // E-posta gönderen ana ve genel metot. Diğer tüm metotlar bu metodu kullanır.
         public async Task SendEmailAsync(string toEmail, string subject, string body)
         {
+            // E-posta mesaj nesnesini oluşturur ve temel bilgilerini (kimden, kime, konu) ayarlar.
             var mail = new MailMessage();
             mail.From = new MailAddress(_fromAddress);
             mail.To.Add(toEmail);
             mail.Subject = subject;
             mail.Body = body;
+            // E-postanın içeriğinde <a>, <h2>, <p> gibi HTML etiketlerinin kullanılabilmesini sağlar.
             mail.IsBodyHtml = true;
 
+            // Gmail'in SMTP sunucusuna bağlanmak için bir client oluşturur.
+            // Port 587, TLS/STARTTLS şifrelemesi için standart porttur.
             using (var smtp = new SmtpClient("smtp.gmail.com", 587))
             {
+                // Gönderici e-posta ve uygulama şifresi ile kimlik doğrulaması yapar.
                 smtp.Credentials = new NetworkCredential(_fromAddress, _appPassword);
+                // Güvenli bir bağlantı için SSL (Secure Sockets Layer) şifrelemesini aktif eder.
                 smtp.EnableSsl = true;
+                // E-postayı asenkron olarak gönderir.
                 await smtp.SendMailAsync(mail);
             }
         }
-        // Şifremi unuttum kısmı için
-        public async Task SifreSifirlaGonder(string toEmail, string yeniSifre)
-        {
-            string subject = "Şifre Sıfırlama";
-            string body = $"Yeni şifreniz: {yeniSifre}";
 
-            await SendEmailAsync(toEmail, subject, body);
+        // "Şifremi Unuttum" akışı için doğrulama kodu içeren e-postayı gönderir.
+        public async Task SifreSifirlamaMailiGonder(string aliciEmail, string dogrulamaKodu)
+        {
+            string konu = "Şifre Sıfırlama Talebi";
+            // HTML formatında, daha zengin içerikli bir e-posta gövdesi oluşturur.
+            string icerik = $@"
+                <p>Merhaba,</p>
+                <p>Şifre sıfırlama talebinde bulundunuz. Aşağıdaki doğrulama kodunu kullanarak şifrenizi sıfırlayabilirsiniz:</p>
+                <h2 style='color: #007bff;'>{dogrulamaKodu}</h2>
+                <p>Bu kodu kimseyle paylaşmayınız. Eğer bu talebi siz yapmadıysanız, bu e-postayı dikkate almayınız.</p>
+                <br />
+                <p>Güvenli Ödeme Sistemi</p>";
+
+            // Hazırlanan e-postayı göndermek için ana metodu çağırır.
+            await SendEmailAsync(aliciEmail, konu, icerik);
         }
 
-        //Sipariş Güncelleme
+        // Bir siparişin durumu değiştiğinde müşteriyi bilgilendirmek için e-posta gönderir.
         public async Task SiparisDurumuGuncelleMailGonder(string toEmail, int siparisId, string yeniDurum)
         {
             string subject = $"Sipariş #{siparisId} Durum Güncellemesi";
-            string body = $"Merhaba, \n\nSiparişinizin durumu '{yeniDurum}' olarak güncellenmiştir.\n\nTeşekkürler. İyi günler dileriz.";
+            string body = $"Merhaba, \n\nSiparişinizin durumu '{yeniDurum}' olarak güncellenmiştir.\n\nTeşekkür eder, iyi günler dileriz.";
 
             await SendEmailAsync(toEmail, subject, body);
         }
 
-    }
+        // Ödeme sırasında 2 adımlı doğrulama (2FA) için e-posta gönderir.
+        public async Task DogrulamaKoduGonder(string toEmail, int siparisId, string kod)
+        {
+            string subject = $"Sipariş #{siparisId} İçin Ödeme Doğrulama Kodu";
+            string body = $"Merhaba, \n\nÖdemenizi tamamlamak için lütfen aşağıdaki doğrulama kodunu giriniz:\n\n<b>Kod: {kod}</b>\n\nBu kod kısa bir süre için geçerlidir.\n\nTeşekkür eder, iyi günler dileriz.";
 
+            await SendEmailAsync(toEmail, subject, body);
+        }
+
+        // Bir sipariş müşteri tarafından onaylandığında, satıcıya ödemenin yapılacağına dair bildirim gönderir.
+        public async Task SiparisOnaylandiSaticiyaBildirAsync(string saticiEmail, int siparisId)
+        {
+            var subject = $"#{siparisId} numaralı siparişinizin ödemesi onaylandı";
+            var body = $"Merhaba,<br><br>Müşteriniz, <b>#{siparisId}</b> numaralı siparişi teslim aldığını onaylamıştır. Sipariş tutarı, komisyon kesintisi yapıldıktan sonra bakiyenize yansıtılacaktır.<br><br>Teşekkür eder, hayırlı çalışmalar dileriz.";
+
+            await SendEmailAsync(saticiEmail, subject, body);
+        }
+    }
 }

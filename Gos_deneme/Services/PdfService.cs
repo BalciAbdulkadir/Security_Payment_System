@@ -6,41 +6,49 @@ using System.IO;
 
 namespace Gos_deneme.Services
 {
+    // QuestPDF kütüphanesini kullanarak PDF raporları oluşturan servis.
     public class PdfService
     {
+        // Belirli bir siparişin detaylarını içeren bir PDF oluşturur.
         public byte[] PdfOlustur(string baslik, List<SiparisSatiri> siparisSatirlari)
         {
+            // PDF dökümanını oluşturmaya başlar.
             var document = Document.Create(container =>
             {
+                // Dökümana yeni bir sayfa ekler ve ayarlarını yapar.
                 container.Page(page =>
                 {
+                    // Sayfa kenar boşlukları, boyutu ve rengi gibi temel ayarlar.
                     page.Margin(30);
                     page.Size(PageSizes.A4);
                     page.PageColor(Colors.White);
                     page.DefaultTextStyle(x => x.FontSize(12));
 
+                    // Sayfanın en üstünde (Header) görünecek olan başlığı ayarlar.
                     page.Header()
                         .Text(baslik)
                         .SemiBold().FontSize(20).FontColor(Colors.Blue.Medium);
 
+                    // Sayfanın ana içeriğini (Content) oluşturur.
                     page.Content()
-                        .Table(table =>
+                        .Table(table => // İçeriği bir tablo formatında düzenler.
                         {
-                            // Kolon sayısı ve genişlikleri
+                            // Tablonun kolonlarını ve göreceli genişliklerini tanımlar.
                             table.ColumnsDefinition(columns =>
                             {
-                                columns.RelativeColumn(1);  // Sipariş Numarası
-                                columns.RelativeColumn(2);  // Müşteri Numarası
-                                columns.RelativeColumn(1);  // Satıcı Numarası
-                                columns.RelativeColumn(3);  // Ürün Adı
-                                columns.RelativeColumn(2);  // Durum
-                                columns.RelativeColumn(2);  // Alışveriş Tarihi
-                                columns.RelativeColumn(2);  // Fiyat
+                                columns.RelativeColumn(1); // Sipariş No
+                                columns.RelativeColumn(2); // Müşteri No
+                                columns.RelativeColumn(1); // Satıcı No
+                                columns.RelativeColumn(3); // Ürün Adı
+                                columns.RelativeColumn(2); // Durum
+                                columns.RelativeColumn(2); // Alışveriş Tarihi
+                                columns.RelativeColumn(2); // Fiyat
                             });
 
-                            // Tablo başlığı
+                            // Tablonun başlık satırını (Header) oluşturur.
                             table.Header(header =>
                             {
+                                // Her bir başlık hücresine stil uygular ve metnini yazar.
                                 header.Cell().Element(CellStyle).AlignCenter().Text("Sipariş No");
                                 header.Cell().Element(CellStyle).AlignCenter().Text("Müşteri No");
                                 header.Cell().Element(CellStyle).AlignCenter().Text("Satıcı No");
@@ -50,19 +58,22 @@ namespace Gos_deneme.Services
                                 header.Cell().Element(CellStyle).AlignCenter().Text("Fiyat");
                             });
 
-                            // Satırlar
+                            // Dışarıdan gelen sipariş listesindeki her bir satır için tabloya yeni bir hücre ekler.
                             foreach (var satir in siparisSatirlari)
                             {
+                                // Null olabilecek değerler için '?? "-"' kullanarak hata oluşmasını engeller.
                                 table.Cell().Element(CellStyle).AlignCenter().Text(satir.SiparisID?.ToString() ?? "-");
                                 table.Cell().Element(CellStyle).AlignCenter().Text(satir.MusteriID?.ToString() ?? "-");
                                 table.Cell().Element(CellStyle).AlignCenter().Text(satir.SaticiID?.ToString() ?? "-");
                                 table.Cell().Element(CellStyle).Text(satir.UrunAdi ?? "-");
                                 table.Cell().Element(CellStyle).AlignCenter().Text(satir.SiparisDurum ?? "-");
                                 table.Cell().Element(CellStyle).AlignCenter().Text(satir.SiparisTarihi ?? "-");
+                                // Fiyatı, yerel para birimi formatında (örn: ₺123,45) yazar.
                                 table.Cell().Element(CellStyle).AlignRight().Text(satir.Fiyat.HasValue ? $"{satir.Fiyat.Value:C2}" : "-");
                             }
 
-                            // Hücre stili fonksiyonu
+                            // Tüm tablo hücreleri için ortak bir stil tanımlayan yerel fonksiyon.
+                            // Bu, kod tekrarını önler ve tutarlı bir görünüm sağlar.
                             static IContainer CellStyle(IContainer container)
                             {
                                 return container
@@ -75,12 +86,16 @@ namespace Gos_deneme.Services
                 });
             });
 
-            using var stream = new MemoryStream();
-            document.GeneratePdf(stream);
-            return stream.ToArray();
+            // Oluşturulan PDF dökümanını bir byte dizisine çevirir.
+            // Bu byte dizisi, controller tarafından dosya olarak indirilebilir.
+            return document.GeneratePdf();
         }
+
+        // Tüm siparişleri içeren genel bir özet PDF'i oluşturur.
         public byte[] TumSiparislerPdfOlustur(string baslik, List<SiparisGenelSatiri> siparisler)
         {
+            // Bu metodun yapısı, yukarıdaki PdfOlustur metoduyla neredeyse aynıdır,
+            // sadece farklı bir veri listesi ve tablo yapısı kullanır.
             var document = Document.Create(container =>
             {
                 container.Page(page =>
@@ -97,18 +112,18 @@ namespace Gos_deneme.Services
                     page.Content()
                         .Table(table =>
                         {
-                            // Kolon sayısı ve genişlikleri
+                            // Genel rapor için kolon tanımlamaları.
                             table.ColumnsDefinition(columns =>
                             {
-                                columns.RelativeColumn(1);  // SiparisID
-                                columns.RelativeColumn(1);  // MusteriID
-                                columns.RelativeColumn(1);  // SaticiID
-                                columns.RelativeColumn(2);  // SiparisDurumu
-                                columns.RelativeColumn(2);  // OdemeDurumu
-                                columns.RelativeColumn(2);  // OdemeTutar
+                                columns.RelativeColumn(1); // SiparisID
+                                columns.RelativeColumn(1); // MusteriID
+                                columns.RelativeColumn(1); // SaticiID
+                                columns.RelativeColumn(2); // SiparisDurumu
+                                columns.RelativeColumn(2); // OdemeDurumu
+                                columns.RelativeColumn(2); // OdemeTutar
                             });
 
-                            // Başlıklar
+                            // Genel rapor için başlık satırı.
                             table.Header(header =>
                             {
                                 header.Cell().Element(CellStyle).AlignCenter().Text("Sipariş No");
@@ -119,7 +134,7 @@ namespace Gos_deneme.Services
                                 header.Cell().Element(CellStyle).AlignCenter().Text("Ödeme Tutarı");
                             });
 
-                            // Satırlar
+                            // Gelen listedeki her bir sipariş için tabloya yeni satır ekler.
                             foreach (var satir in siparisler)
                             {
                                 table.Cell().Element(CellStyle).AlignCenter().Text(satir.SiparisID.ToString());
@@ -130,6 +145,7 @@ namespace Gos_deneme.Services
                                 table.Cell().Element(CellStyle).AlignRight().Text($"{satir.OdemeTutar:C2}");
                             }
 
+                            // Ortak hücre stili.
                             static IContainer CellStyle(IContainer container)
                             {
                                 return container
@@ -142,12 +158,12 @@ namespace Gos_deneme.Services
                 });
             });
 
-            using var stream = new MemoryStream();
-            document.GeneratePdf(stream);
-            return stream.ToArray();
+            // Oluşturulan PDF'i byte dizisi olarak döndürür.
+            return document.GeneratePdf();
         }
     }
 
+    // Tek bir siparişin detaylı PDF raporu için kullanılan veri modeli.
     public class SiparisSatiri
     {
         public int? SiparisID { get; set; }
@@ -158,6 +174,8 @@ namespace Gos_deneme.Services
         public string? SiparisTarihi { get; set; }
         public decimal? Fiyat { get; set; }
     }
+
+    // Tüm siparişlerin genel PDF raporu için kullanılan veri modeli.
     public class SiparisGenelSatiri
     {
         public int? SiparisID { get; set; }

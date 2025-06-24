@@ -1,3 +1,5 @@
+@await Html.PartialAsync("_BildirimPanel")
+
 @{
     Layout = "~/Views/Shared/_LayoutMusteri.cshtml";
     ViewData["Title"] = "Ödeme Yap";
@@ -7,22 +9,41 @@
     <h3 class="text-center mb-4">💳 Sipariş #@ViewBag.SiparisID için Ödeme</h3>
 
     <div class="card p-4 shadow-sm">
-        <form method="post" asp-action="OdemeYap" asp-controller="Musteri">
+        <form method="post" asp-action="OdemeYap" asp-controller="Musteri" autocomplete="off">
             <input type="hidden" name="siparisID" value="@ViewBag.SiparisID" />
 
             <div class="mb-3">
-                <label class="form-label">Kart Numarası</label>
-                <input type="text" name="kartNo" class="form-control" placeholder="1234 5678 9012 3456" required />
+                <label for="kart-no-input" class="form-label">Kart Numarası</label>
+                <input type="text" id="kart-no-input" name="kartNo" class="form-control" placeholder="1234 5678 9012 3456" required maxlength="19">
             </div>
 
-            <div class="mb-3">
-                <label class="form-label">Son Kullanma Tarihi</label>
-                <input type="text" name="sonKullanmaTarih" class="form-control" placeholder="12/25" required />
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Son Kullanma Ayı</label>
+                    <select name="sonKullanmaAy" class="form-select" required>
+                        <option value="">Ay</option>
+                        @for (int i = 1; i <= 12; i++)
+                        {
+                            <option value="@i.ToString("00")">@i.ToString("00")</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Son Kullanma Tarihi</label>
+                    <select name="sonKullanmaTarih" class="form-select" required>
+                        <option value="">Yıl</option>
+                        @for (int i = 0; i < 10; i++)
+                        {
+                            var yil = DateTime.Now.Year + i;
+                            <option value="@yil.ToString().Substring(2)">@yil</option>
+                        }
+                    </select>
+                </div>
             </div>
 
             <div class="mb-3">
                 <label class="form-label">CVV</label>
-                <input type="text" name="cvv" class="form-control" placeholder="123" required />
+                <input type="text" name="cvv" class="form-control" placeholder="123" required maxlength="3" />
             </div>
 
             <div class="mb-3">
