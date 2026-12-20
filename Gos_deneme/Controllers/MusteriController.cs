@@ -172,8 +172,16 @@ namespace Gos_deneme.Controllers
         // Ödeme formundan gelen bilgileri işler, kart bilgilerini şifreler ve 2FA kodunu gönderir.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> OdemeYap(int siparisID, string kartNo, string sonKullanmaTarih, string cvv)
+        // CVV parametresi bilerek alınmıyor: form gönderse bile sunucuya bağlanmaz, hiçbir yere yazılmaz.
+        public async Task<IActionResult> OdemeYap(int siparisID, string kartNo, string sonKullanmaTarih)
         {
+            var kartRakamlari = new string((kartNo ?? "").Where(char.IsDigit).ToArray());
+            if (kartRakamlari.Length < 12 || kartRakamlari.Length > 19)
+            {
+                TempData["ErrorMessage"] = "Kart numarası geçersiz.";
+                return RedirectToAction("OdemeYap", new { id = siparisID });
+            }
+
             var siparis = await MusterininSiparisiAsync(siparisID);
             if (siparis == null)
             {
@@ -198,10 +206,12 @@ namespace Gos_deneme.Controllers
                 SiparisID = siparisID,
                 OdemeGun = DateTime.Now,
                 OdemeTutar = siparis.OdemeTutar ?? 0,
-                // Kart bilgileri veritabanına kaydedilmeden önce şifrelenir.
-                KartNo = _sifrelemeHelper.Encrypt(kartNo),
+                // Gerçek bir ödeme sağlayıcısı olmadığı için tam kart numarasına ihtiyaç yok:
+                // sadece maskelenmiş hali (son 4 hane) saklanır.
+                KartNo = KartNoMaskele(kartRakamlari),
                 SonKullanmaTarihi = _sifrelemeHelper.Encrypt(sonKullanmaTarih),
-                CVV = _sifrelemeHelper.Encrypt(cvv)
+                // CVV, PCI DSS gereği (yetkilendirmeden sonra, şifreli dahil) hiçbir koşulda saklanmaz.
+                CVV = null
             };
 
             _context.Odemeler.Add(odeme);
@@ -281,6 +291,9 @@ namespace Gos_deneme.Controllers
             TempData["SuccessMessage"] = "Ödeme başarılı şekilde tamamlandı.";
             return RedirectToAction("Index");
         }
+
+        private static string KartNoMaskele(string rakamlar) =>
+            "**** **** **** " + rakamlar[^4..];
 
         private void OdemeKoduOturumunuTemizle()
         {

@@ -67,7 +67,9 @@ public class AdminController : Controller
                   odeme => odeme.SiparisID,
                   siparis => siparis.SiparisID,
                   (odeme, siparis) => new { odeme, siparis })
-            .Where(x => x.siparis.OdemeDurumu == "Müşteri onayı bekleniyor" && x.siparis.MusteriOnay == true)
+            // Ödemesi doğrulanmış ama müşteri henüz teslim onayı vermemiş, yani parası sistemde bekleyen siparişler.
+            // (Eskiden MusteriOnay == true şartı da vardı; onay anında durum değiştiği için liste hep boş dönüyordu.)
+            .Where(x => x.siparis.OdemeDurumu == "Müşteri onayı bekleniyor" && x.siparis.MusteriOnay == false)
             .ToList();
 
         return View(liste);
