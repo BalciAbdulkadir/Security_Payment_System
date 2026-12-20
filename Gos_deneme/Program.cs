@@ -50,7 +50,7 @@ builder.Services.AddRateLimiter(options =>
             partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "bilinmiyor",
             factory: _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 10,
+                PermitLimit = builder.Configuration.GetValue("RateLimit:PermitLimit", 10),
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));

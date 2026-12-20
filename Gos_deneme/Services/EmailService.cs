@@ -25,7 +25,8 @@ namespace Gos_deneme.Services
         }
 
         // E-posta gönderen ana ve genel metot. Diğer tüm metotlar bu metodu kullanır.
-        public async Task SendEmailAsync(string toEmail, string subject, string body)
+        // virtual: testlerde gerçek SMTP'ye gitmeden gönderilen e-postaları yakalamak için.
+        public virtual async Task SendEmailAsync(string toEmail, string subject, string body)
         {
             // E-posta mesaj nesnesini oluşturur ve temel bilgilerini (kimden, kime, konu) ayarlar.
             var mail = new MailMessage();
