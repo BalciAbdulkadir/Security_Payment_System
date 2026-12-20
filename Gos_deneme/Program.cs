@@ -10,12 +10,12 @@ using Microsoft.EntityFrameworkCore;
 using QuestPDF.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
-// AppSettings'den şifreleme anahtarını oku
-var encryptionKey = builder.Configuration["AppSettings:EncryptionKey"];
-
 // SifrelemeHelper'ı "Singleton" olarak kaydet.
 // Bu, tüm uygulama boyunca aynı anahtarla tek bir şifreleme nesnesi kullanılmasını sağlar.
-builder.Services.AddSingleton(new SifrelemeHelper(encryptionKey));
+// Anahtar yapılandırmadan (user-secrets / ortam değişkeni) okunur; nesne ilk ihtiyaçta oluşturulur
+// ki "dotnet ef" gibi tasarım zamanı araçları anahtar olmadan da çalışabilsin.
+builder.Services.AddSingleton(sp =>
+    new SifrelemeHelper(sp.GetRequiredService<IConfiguration>()["AppSettings:EncryptionKey"]!));
 
 // ? Veritabanı bağlantısı
 builder.Services.AddDbContext<MyDbContext>(options =>
@@ -76,6 +76,9 @@ QuestPDF.Settings.License = LicenseType.Community;
 
 
 var app = builder.Build();
+
+// Anahtar eksik/hatalıysa uygulama ilk ödemede değil, açılışta hata versin.
+app.Services.GetRequiredService<SifrelemeHelper>();
 
 // ? Hata yönetimi ve güvenlik
 if (!app.Environment.IsDevelopment())
