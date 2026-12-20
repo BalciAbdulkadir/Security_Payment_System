@@ -80,6 +80,12 @@ namespace Gos_deneme.Controllers
                 return RedirectToAction("SiparisOlustur");
             }
 
+            if (string.IsNullOrWhiteSpace(siparis.UrunAdi) || siparis.UrunAdi.Length > 200 || siparis.OdemeTutar > 10_000_000m)
+            {
+                TempData["ErrorMessage"] = "Ürün adı 1-200 karakter, tutar en fazla 10.000.000 olmalıdır.";
+                return RedirectToAction("SiparisOlustur");
+            }
+
             // Müşteri siparişi ancak bu e-postayla kayıtlı hesabından sahiplenebilir; boş bırakılamaz.
             if (string.IsNullOrWhiteSpace(siparis.Email))
             {

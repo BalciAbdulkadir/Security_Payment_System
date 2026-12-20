@@ -352,9 +352,9 @@ namespace Gos_deneme.Controllers
                 return NotFound();
             }
 
-            if (string.IsNullOrWhiteSpace(neden))
+            if (string.IsNullOrWhiteSpace(neden) || neden.Length > 2000)
             {
-                TempData["ErrorMessage"] = "Şikayet nedeni boş olamaz.";
+                TempData["ErrorMessage"] = "Şikayet nedeni 1-2000 karakter olmalıdır.";
                 return RedirectToAction("AnlasmazlikOlustur", new { siparisID });
             }
 
