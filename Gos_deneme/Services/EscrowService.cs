@@ -1,6 +1,7 @@
 using Gos_deneme.Data;
 using Gos_deneme.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Gos_deneme.Services
 {
@@ -14,10 +15,12 @@ namespace Gos_deneme.Services
         public const decimal KomisyonOrani = 0.02m;
 
         private readonly MyDbContext _context;
+        private readonly ILogger<EscrowService> _logger;
 
-        public EscrowService(MyDbContext context)
+        public EscrowService(MyDbContext context, ILogger<EscrowService> logger)
         {
             _context = context;
+            _logger = logger;
         }
 
         // Siparişin parasını (komisyon düşülerek) satıcıya, komisyonu admin'e aktarır.
@@ -61,6 +64,11 @@ namespace Gos_deneme.Services
                 .ExecuteUpdateAsync(u => u.SetProperty(k => k.Bakiye, k => (k.Bakiye ?? 0) + komisyon));
 
             await transaction.CommitAsync();
+
+            // Her para hareketi kayda geçer (denetim izi).
+            _logger.LogInformation(
+                "ESCROW AKTARIM: Sipariş {SiparisID}, tutar {Tutar}, satıcı {SaticiID} +{SaticiyaKalan}, komisyon {Komisyon}, sebep {Sebep}",
+                siparisId, tutar, saticiId, saticiyaKalan, komisyon, musteriOnayi ? "müşteri onayı" : "admin kararı");
             return true;
         }
 
@@ -74,6 +82,8 @@ namespace Gos_deneme.Services
                 .ExecuteUpdateAsync(u => u
                     .SetProperty(s => s.SiparisDurum, SiparisDurumlari.IptalEdildi)
                     .SetProperty(s => s.OdemeDurumu, OdemeDurumlari.IadeEdildi));
+            if (etkilenen == 1)
+                _logger.LogInformation("ESCROW İADE: Sipariş {SiparisID} müşteriye iade edildi", siparisId);
             return etkilenen == 1;
         }
 
@@ -85,6 +95,8 @@ namespace Gos_deneme.Services
                 .Where(s => s.SiparisID == siparisId && s.MusteriID == musteriId && !s.MusteriOnay
                             && s.OdemeDurumu == OdemeDurumlari.MusteriOnayiBekleniyor)
                 .ExecuteUpdateAsync(u => u.SetProperty(s => s.OdemeDurumu, OdemeDurumlari.Anlasmazlikta));
+            if (etkilenen == 1)
+                _logger.LogInformation("ESCROW DONDURMA: Sipariş {SiparisID}, müşteri {MusteriID} şikayet etti", siparisId, musteriId);
             return etkilenen == 1;
         }
     }

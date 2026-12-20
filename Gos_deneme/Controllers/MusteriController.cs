@@ -375,6 +375,14 @@ namespace Gos_deneme.Controllers
             _context.Anlasmazliklar.Add(yeniAnlasmazlik);
             await _context.SaveChangesAsync();
 
+            // Satıcı, parasının neden beklediğini e-postayla öğrenir.
+            var satici = await _context.Siparisler.Where(s => s.SiparisID == siparisID)
+                .Select(s => s.Satici!.Email).FirstOrDefaultAsync();
+            if (!string.IsNullOrEmpty(satici))
+            {
+                await _emailService.AnlasmazlikAcildiBildirAsync(satici, siparisID);
+            }
+
             TempData["SuccessMessage"] = $"Sipariş #{siparisID} için şikayetiniz alındı. Ödeme, inceleme bitene kadar donduruldu.";
             return RedirectToAction("Index");
         }

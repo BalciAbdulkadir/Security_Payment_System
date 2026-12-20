@@ -86,6 +86,24 @@ namespace Gos_deneme.Services
             await SendEmailAsync(toEmail, subject, body);
         }
 
+        // Müşteri şikayet açtığında satıcıyı bilgilendirir: ödeme donduruldu, karar admin'de.
+        public async Task AnlasmazlikAcildiBildirAsync(string saticiEmail, int siparisId)
+        {
+            var subject = $"#{siparisId} numaralı sipariş için şikayet açıldı";
+            var body = $"Merhaba,<br><br>Müşteriniz <b>#{siparisId}</b> numaralı sipariş için şikayet açtı. " +
+                       "Ödeme, inceleme tamamlanana kadar donduruldu. Sonuç size ayrıca bildirilecektir.<br><br>Güvenli Ödeme Sistemi";
+            await SendEmailAsync(saticiEmail, subject, body);
+        }
+
+        // Admin anlaşmazlığı sonuçlandırdığında taraflara sonucu bildirir.
+        public async Task AnlasmazlikSonuclandiBildirAsync(string aliciEmail, int siparisId, string sonuc)
+        {
+            var subject = $"#{siparisId} numaralı sipariş: şikayet sonuçlandı";
+            var body = $"Merhaba,<br><br><b>#{siparisId}</b> numaralı siparişle ilgili şikayet sonuçlandı: " +
+                       $"<b>{HtmlEncoder.Default.Encode(sonuc)}</b>.<br><br>Güvenli Ödeme Sistemi";
+            await SendEmailAsync(aliciEmail, subject, body);
+        }
+
         // Bir sipariş müşteri tarafından onaylandığında, satıcıya ödemenin yapılacağına dair bildirim gönderir.
         public async Task SiparisOnaylandiSaticiyaBildirAsync(string saticiEmail, int siparisId)
         {

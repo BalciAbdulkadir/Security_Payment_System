@@ -35,4 +35,25 @@
             </div>
         </div>
     </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <div class="card border-info shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title text-info">🔒 Emanetteki Para</h5>
+                    <p class="card-text fs-4">@(((decimal)ViewBag.EmanettekiPara).ToString("N2")) ₺</p>
+                    <small class="text-muted">Ödemesi alınmış, henüz satıcıya geçmemiş veya iade edilmemiş tutar.</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <div class="card border-danger shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title text-danger">⚖️ Açık Anlaşmazlık</h5>
+                    <p class="card-text fs-4">@ViewBag.AcikAnlasmazlik</p>
+                    <a href="/Admin/Anlasmazliklar" class="btn btn-outline-danger btn-sm">Karar Ver</a>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>

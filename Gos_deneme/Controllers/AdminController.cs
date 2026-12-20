@@ -18,10 +18,12 @@ namespace Gos_deneme.Controllers
         private readonly PdfService _pdfService;
         // Anlaşmazlık kararında para aktarımı / iadesi.
         private readonly EscrowService _escrowService;
+        private readonly EmailService _emailService;
 
         // Gerekli servisleri dependency injection ile constructor'da alır.
-        public AdminController(MyDbContext context, PdfService pdfService, EscrowService escrowService)
+        public AdminController(MyDbContext context, PdfService pdfService, EscrowService escrowService, EmailService emailService)
         {
+            _emailService = emailService;
             _context = context;
             _pdfService = pdfService;
             _escrowService = escrowService;
@@ -37,6 +39,14 @@ namespace Gos_deneme.Controllers
             var toplamSiparis = _context.Siparisler.Count();
             // Sistemdeki toplam kullanıcı sayısını alır.
             var toplamKullanici = _context.Kullaniciler.Count();
+
+            // Sistemde tutulan (henüz satıcıya geçmemiş veya iade edilmemiş) toplam para ve açık anlaşmazlıklar.
+            ViewBag.EmanettekiPara = _context.Siparisler
+                .Where(s => s.OdemeDurumu == OdemeDurumlari.MusteriOnayiBekleniyor || s.OdemeDurumu == OdemeDurumlari.Anlasmazlikta)
+                .Select(s => s.OdemeTutar ?? 0)
+                .AsEnumerable()
+                .Sum();
+            ViewBag.AcikAnlasmazlik = _context.Anlasmazliklar.Count(a => a.AnlasmazlikDurumu == AnlasmazlikDurumlari.Beklemede);
 
             // Bu istatistikleri, View tarafında kullanılmak üzere ViewBag'e atar.
             ViewBag.BekleyenOdeme = bekleyenOdemeSayisi;
@@ -143,6 +153,17 @@ namespace Gos_deneme.Controllers
 
             kayit.AnlasmazlikDurumu = yeniDurum;
             _context.SaveChanges();
+
+            // Sonuç hem müşteriye hem satıcıya bildirilir.
+            var taraflar = _context.Siparisler
+                .Where(s => s.SiparisID == kayit.SiparisID)
+                .Select(s => new { Musteri = s.Musteri!.Email, Satici = s.Satici!.Email })
+                .FirstOrDefault();
+            foreach (var alici in new[] { taraflar?.Musteri, taraflar?.Satici })
+            {
+                if (!string.IsNullOrEmpty(alici))
+                    await _emailService.AnlasmazlikSonuclandiBildirAsync(alici, kayit.SiparisID, yeniDurum);
+            }
 
             TempData["SuccessMessage"] = $"Anlaşmazlık #{id}: {yeniDurum}.";
             return RedirectToAction("Anlasmazliklar");

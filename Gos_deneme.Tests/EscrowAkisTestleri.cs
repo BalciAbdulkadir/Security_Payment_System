@@ -197,6 +197,9 @@ public class EscrowAkisTestleri : IClassFixture<UygulamaFabrikasi>
             new() { ["id"] = anlasmazlikId.ToString(), ["karar"] = "Iade" }, "/Admin/Anlasmazliklar");
 
         Assert.Equal(OdemeDurumlari.IadeEdildi, Siparis(s.SiparisID).OdemeDurumu);
+        Assert.Contains(_app.Email.Gonderilenler, m => m.Kime == s.SaticiEmail && m.Konu.Contains("şikayet açıldı"));
+        Assert.Contains(_app.Email.Gonderilenler, m => m.Kime == s.MusteriEmail && m.Konu.Contains("şikayet sonuçlandı"));
+        Assert.Contains(_app.Email.Gonderilenler, m => m.Kime == s.SaticiEmail && m.Konu.Contains("şikayet sonuçlandı"));
         Assert.Equal(0m, Bakiye(s.SaticiEmail));
         Assert.Equal(AnlasmazlikDurumlari.MusteriyeIadeEdildi,
             _app.Db(db => db.Anlasmazliklar.Single(a => a.AnlasmazlikID == anlasmazlikId).AnlasmazlikDurumu));
@@ -274,5 +277,19 @@ public class EscrowAkisTestleri : IClassFixture<UygulamaFabrikasi>
 
         Assert.Equal(OdemeDurumlari.OdemeBekleniyor, Siparis(s.SiparisID).OdemeDurumu);
         Assert.False(_app.Db(db => db.Odemeler.Any(o => o.SiparisID == s.SiparisID)));
+    }
+
+    [Fact]
+    public async Task AdminPaneli_EmanettekiParayiGosterir()
+    {
+        var s = await SiparisHazirla(100m);
+        await OdemeYapVeDogrula(s);
+
+        var admin = _app.YeniTarayici();
+        await admin.GirisYap("admin@test.local", "admin123");
+        var r = await admin.Client.GetAsync("/Admin/Index");
+
+        Assert.Equal(System.Net.HttpStatusCode.OK, r.StatusCode);
+        Assert.Contains("Emanetteki Para", System.Net.WebUtility.HtmlDecode(await r.Content.ReadAsStringAsync()));
     }
 }

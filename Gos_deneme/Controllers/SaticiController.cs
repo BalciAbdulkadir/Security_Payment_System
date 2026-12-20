@@ -20,6 +20,7 @@ namespace Gos_deneme.Controllers
         private readonly MyDbContext _context;
         private readonly EmailService _emailService;
         private readonly IConfiguration _configuration;
+        private readonly ILogger<SaticiController> _logger;
 
         // E-postalardaki site linki. Sabit "localhost" yerine yapılandırmadan (AppSettings:SiteUrl) okunur.
         // Request'in Host başlığı kullanılmaz: saldırgan Host başlığını değiştirip e-postaya
@@ -31,8 +32,9 @@ namespace Gos_deneme.Controllers
         }
 
         // Gerekli servisleri (veritabanı, e-posta) dependency injection ile alır.
-        public SaticiController(MyDbContext context, EmailService emailService, IConfiguration configuration)
+        public SaticiController(MyDbContext context, EmailService emailService, IConfiguration configuration, ILogger<SaticiController> logger)
         {
+            _logger = logger;
             _context = context;
             _emailService = emailService;
             _configuration = configuration;
@@ -214,6 +216,8 @@ namespace Gos_deneme.Controllers
                 ViewBag.Hata = "Yetersiz bakiye!";
                 return View();
             }
+
+            _logger.LogInformation("PARA ÇEKME: Satıcı {SaticiID}, tutar {Miktar}", saticiId, miktar);
 
             TempData["SuccessMessage"] = $"{miktar:C} başarıyla çekildi."; // Formatı para birimi olarak ayarlar.
             return RedirectToAction("Index");
