@@ -116,23 +116,28 @@ namespace Gos_deneme.Controllers
         public IActionResult SiparisEkle(int siparisID)
         {
             var musteriID = AktifMusteriId;
+            var musteri = _context.Kullaniciler.Find(musteriID);
             var siparis = _context.Siparisler.FirstOrDefault(s => s.SiparisID == siparisID);
 
-            if (siparis == null)
-            {
-                ViewBag.Mesaj = "Böyle bir sipariş bulunamadı.";
-                return View();
-            }
+            // Sipariş ID'leri sıralı olduğu için tek başına "gizli" değildir; ID deneyerek başkasının
+            // siparişi sahiplenilebiliyordu. Artık sipariş, ancak satıcının siparişe yazdığı e-posta
+            // bu müşterinin hesap e-postasıyla aynıysa eklenebilir.
+            // Bulunamadı / başkasına ait / zaten sahipli durumlarında aynı mesaj verilir ki
+            // hangi ID'lerin var olduğu dışarıdan anlaşılmasın.
+            bool eklenebilir = siparis != null
+                && (siparis.MusteriID == null || siparis.MusteriID == 0)
+                && !string.IsNullOrWhiteSpace(siparis.Email)
+                && !string.IsNullOrWhiteSpace(musteri?.Email)
+                && string.Equals(siparis.Email.Trim(), musteri!.Email!.Trim(), StringComparison.OrdinalIgnoreCase);
 
-            // Siparişin daha önce başka bir müşteriye atanıp atanmadığını kontrol eder.
-            if (siparis.MusteriID != null && siparis.MusteriID != 0)
+            if (!eklenebilir)
             {
-                ViewBag.Mesaj = "Bu sipariş zaten bir kullanıcıya ait.";
+                ViewBag.Mesaj = "Bu numarayla hesabınıza eklenebilecek bir sipariş bulunamadı. Sipariş, satıcının girdiği e-posta adresiyle kayıtlı hesaba eklenebilir.";
                 return View();
             }
 
             // Siparişi mevcut müşteriye atar ve veritabanını günceller.
-            siparis.MusteriID = musteriID;
+            siparis!.MusteriID = musteriID;
             _context.SaveChanges();
 
             TempData["SuccessMessage"] = $"Sipariş (#{siparisID}) başarıyla hesabınıza eklendi.";
