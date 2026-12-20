@@ -32,7 +32,7 @@ namespace Gos_deneme.Controllers
         public IActionResult Index()
         {
             // Onay bekleyen siparişlerin sayısını alır.
-            var bekleyenOdemeSayisi = _context.Siparisler.Count(s => s.OdemeDurumu == "Müşteri onayı bekleniyor");
+            var bekleyenOdemeSayisi = _context.Siparisler.Count(s => s.OdemeDurumu == OdemeDurumlari.MusteriOnayiBekleniyor);
             // Sistemdeki toplam sipariş sayısını alır.
             var toplamSiparis = _context.Siparisler.Count();
             // Sistemdeki toplam kullanıcı sayısını alır.
@@ -66,7 +66,6 @@ namespace Gos_deneme.Controllers
         public IActionResult BekleyenOdemeler()
         {
             // Odemeler ve Siparisler tablolarını birleştirir (join).
-            // Sadece ödeme durumu "Admin Onayı bekleniyor" VE müşteri onayı "true" olan kayıtları filtreler.
             var liste = _context.Odemeler
                 .Join(_context.Siparisler,
                       odeme => odeme.SiparisID,
@@ -74,7 +73,7 @@ namespace Gos_deneme.Controllers
                       (odeme, siparis) => new { odeme, siparis })
                 // Ödemesi doğrulanmış ama müşteri henüz teslim onayı vermemiş, yani parası sistemde bekleyen siparişler.
                 // (Eskiden MusteriOnay == true şartı da vardı; onay anında durum değiştiği için liste hep boş dönüyordu.)
-                .Where(x => x.siparis.OdemeDurumu == "Müşteri onayı bekleniyor" && x.siparis.MusteriOnay == false)
+                .Where(x => x.siparis.OdemeDurumu == OdemeDurumlari.MusteriOnayiBekleniyor && x.siparis.MusteriOnay == false)
                 .ToList();
 
             return View(liste);
@@ -114,7 +113,7 @@ namespace Gos_deneme.Controllers
         public async Task<IActionResult> AnlasmazlikSonuclandir(int id, string karar)
         {
             var kayit = _context.Anlasmazliklar.FirstOrDefault(a => a.AnlasmazlikID == id);
-            if (kayit == null || kayit.AnlasmazlikDurumu != "Beklemede")
+            if (kayit == null || kayit.AnlasmazlikDurumu != AnlasmazlikDurumlari.Beklemede)
             {
                 TempData["ErrorMessage"] = $"Anlaşmazlık #{id} bulunamadı veya zaten sonuçlandırılmış.";
                 return RedirectToAction("Anlasmazliklar");
@@ -126,11 +125,11 @@ namespace Gos_deneme.Controllers
             {
                 case "Saticiya":
                     basarili = await _escrowService.ParayiSaticiyaAktarAsync(kayit.SiparisID, OdemeDurumlari.Anlasmazlikta, musteriOnayi: false);
-                    yeniDurum = "Çözüldü - Satıcıya aktarıldı";
+                    yeniDurum = AnlasmazlikDurumlari.SaticiyaAktarildi;
                     break;
                 case "Iade":
                     basarili = await _escrowService.IadeEtAsync(kayit.SiparisID);
-                    yeniDurum = "Çözüldü - Müşteriye iade edildi";
+                    yeniDurum = AnlasmazlikDurumlari.MusteriyeIadeEdildi;
                     break;
                 default:
                     return BadRequest();

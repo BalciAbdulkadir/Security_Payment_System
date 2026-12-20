@@ -60,11 +60,6 @@ namespace Gos_deneme.Controllers
         [HttpGet]
         public IActionResult SiparisOlustur()
         {
-            // Formdaki "Müşteri Seç" listesini doldurmak için tüm müşterileri çeker.
-            ViewBag.Musteriler = _context.Kullaniciler
-                .Where(k => k.Rol == "Musteri")
-                .ToList();
-
             return View();
         }
 
@@ -95,7 +90,7 @@ namespace Gos_deneme.Controllers
             // Yeni siparişin başlangıç bilgilerini ayarlar.
             siparis.SaticiID = saticiId;
             siparis.SiparisTarih = DateTime.Now;
-            siparis.SiparisDurum = "Hazırlanıyor";
+            siparis.SiparisDurum = SiparisDurumlari.Hazirlaniyor;
             siparis.OdemeDurumu = MusteriController.DurumOdemeBekleniyor;
             siparis.MusteriID = null;
             siparis.MusteriOnay = false;
@@ -155,6 +150,18 @@ namespace Gos_deneme.Controllers
         {
             int saticiId = int.Parse(HttpContext.Session.GetString("KullaniciID")!);
             var siparis = _context.Siparisler.FirstOrDefault(s => s.SiparisID == SiparisID && s.SaticiID == saticiId);
+
+            // Satıcı durumu serbest metinle değil, sadece izin verilen değerlerle değiştirebilir;
+            // tamamlanmış veya iptal edilmiş siparişin durumu değiştirilemez.
+            if (siparis != null
+                && (!SiparisDurumlari.SaticininSecebilecegi.Contains(SiparisDurum)
+                    || siparis.SiparisDurum == SiparisDurumlari.Tamamlandi
+                    || siparis.SiparisDurum == SiparisDurumlari.IptalEdildi))
+            {
+                TempData["ErrorMessage"] = "Bu sipariş için bu durum seçilemez.";
+                return RedirectToAction("Siparislerim");
+            }
+
             if (siparis != null)
             {
                 // Siparişin durumunu günceller ve veritabanına kaydeder.

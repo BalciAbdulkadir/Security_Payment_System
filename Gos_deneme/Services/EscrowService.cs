@@ -4,23 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Gos_deneme.Services
 {
-    // Siparişin ödeme durumları. Para akışı yalnızca bu değerlere göre ilerler:
-    //
-    //   Ödeme bekleniyor ─(kart + 2FA)─▶ Doğrulama bekleniyor ─(kod)─▶ Müşteri Onayı bekleniyor  [para sistemde]
-    //        Müşteri Onayı bekleniyor ─(müşteri "Teslim Aldım")──────────▶ Ödeme Tamamlandı      [satıcıya geçti]
-    //        Müşteri Onayı bekleniyor ─(müşteri şikayet)─────────────────▶ Anlaşmazlıkta         [para donduruldu]
-    //        Anlaşmazlıkta ─(admin: satıcı haklı)─▶ Ödeme Tamamlandı
-    //        Anlaşmazlıkta ─(admin: müşteri haklı)─▶ İade Edildi
-    public static class OdemeDurumlari
-    {
-        public const string OdemeBekleniyor = "Ödeme bekleniyor";
-        public const string DogrulamaBekleniyor = "Doğrulama bekleniyor";
-        public const string MusteriOnayiBekleniyor = "Müşteri Onayı bekleniyor";
-        public const string Anlasmazlikta = "Anlaşmazlıkta";
-        public const string OdemeTamamlandi = "Ödeme Tamamlandı";
-        public const string IadeEdildi = "İade Edildi";
-    }
-
+    // Durum sabitleri ve geçiş diyagramı: Models/Durumlar.cs
     // Sistemde bekleyen paranın satıcıya aktarılması veya müşteriye iade edilmesi.
     // Her iki işlem de koşullu (atomik) UPDATE ile yapılır: sipariş beklenen durumda değilse
     // hiçbir şey değişmez, aynı anda gelen iki istekten yalnızca biri başarılı olur.
@@ -60,7 +44,7 @@ namespace Gos_deneme.Services
                 .Where(s => s.SiparisID == siparisId && !s.MusteriOnay && s.OdemeDurumu == beklenenDurum)
                 .ExecuteUpdateAsync(u => u
                     .SetProperty(s => s.MusteriOnay, musteriOnayi)
-                    .SetProperty(s => s.SiparisDurum, "Tamamlandı")
+                    .SetProperty(s => s.SiparisDurum, SiparisDurumlari.Tamamlandi)
                     .SetProperty(s => s.OdemeDurumu, OdemeDurumlari.OdemeTamamlandi));
 
             if (etkilenen != 1)
@@ -88,7 +72,7 @@ namespace Gos_deneme.Services
             var etkilenen = await _context.Siparisler
                 .Where(s => s.SiparisID == siparisId && !s.MusteriOnay && s.OdemeDurumu == OdemeDurumlari.Anlasmazlikta)
                 .ExecuteUpdateAsync(u => u
-                    .SetProperty(s => s.SiparisDurum, "İptal Edildi")
+                    .SetProperty(s => s.SiparisDurum, SiparisDurumlari.IptalEdildi)
                     .SetProperty(s => s.OdemeDurumu, OdemeDurumlari.IadeEdildi));
             return etkilenen == 1;
         }

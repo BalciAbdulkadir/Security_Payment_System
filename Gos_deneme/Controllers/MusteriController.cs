@@ -79,7 +79,7 @@ namespace Gos_deneme.Controllers
             var musteriId = AktifMusteriId;
             // Müşteriye ait ve ödeme bekleyen siparişleri filtreler.
             var bekleyenSiparisler = _context.Siparisler
-                .Where(s => s.MusteriID == musteriId && s.OdemeDurumu == "Ödeme Bekleniyor")
+                .Where(s => s.MusteriID == musteriId && s.OdemeDurumu == OdemeDurumlari.OdemeBekleniyor)
                 .ToList();
 
             return View(bekleyenSiparisler);
@@ -362,7 +362,7 @@ namespace Gos_deneme.Controllers
             {
                 SiparisID = siparisID,
                 AnlasmazlikTarih = DateTime.Now,
-                AnlasmazlikDurumu = "Beklemede",
+                AnlasmazlikDurumu = AnlasmazlikDurumlari.Beklemede,
                 AnlasmazlikNedeni = neden
             };
 

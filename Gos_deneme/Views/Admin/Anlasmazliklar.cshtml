@@ -73,7 +73,7 @@
                         <td>@a.AnlasmazlikNedeni</td>
 
                         <td>
-                            @if (a.AnlasmazlikDurumu == "Beklemede")
+                            @if (a.AnlasmazlikDurumu == AnlasmazlikDurumlari.Beklemede)
                             {
                                 <span class="badge bg-warning text-dark">Beklemede (ödeme donduruldu)</span>
                             }
@@ -84,7 +84,7 @@
                         </td>
 
                         <td>
-                            @if (a.AnlasmazlikDurumu == "Beklemede")
+                            @if (a.AnlasmazlikDurumu == AnlasmazlikDurumlari.Beklemede)
                             {
                                 <form asp-action="AnlasmazlikSonuclandir" method="post" class="d-inline">
                                     <input type="hidden" name="id" value="@a.AnlasmazlikID" />
