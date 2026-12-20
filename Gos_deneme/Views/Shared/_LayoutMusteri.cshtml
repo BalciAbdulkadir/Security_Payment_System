@@ -126,7 +126,7 @@
 </head>
 <body class="bg-dark text-light">
     @{
-        var KullaniciID = Context.Session.GetString("KullaniciID");
+        var KullaniciID = User.Identity?.IsAuthenticated == true ? "1" : null;
     }
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
         <div class="container-fluid">

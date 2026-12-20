@@ -1,5 +1,7 @@
 ﻿using Gos_deneme.Data;
 using Gos_deneme.Models;
+using Gos_deneme.Helpers;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -47,18 +49,14 @@ namespace Gos_deneme.Controllers
 
         // Kullanıcının kendi bilgilerini güncelleyeceği formu açar.
         [HttpGet]
+        [Authorize]
         public IActionResult BilgiGuncelleme()
         {
             // Oturum (session) üzerinden giriş yapmış kullanıcının ID'sini alır.
-            var kullaniciID = HttpContext.Session.GetString("KullaniciID");
-            if (string.IsNullOrEmpty(kullaniciID))
-            {
-                // Eğer kullanıcı ID'si yoksa (giriş yapılmamışsa), giriş sayfasına yönlendirir.
-                return RedirectToAction("GirisYap", "Auth");
-            }
+            var kullaniciID = User.KullaniciId();
 
             // Veritabanından ilgili kullanıcıyı bulur.
-            var kullanici = _context.Kullaniciler.FirstOrDefault(k => k.KullaniciID.ToString() == kullaniciID);
+            var kullanici = _context.Kullaniciler.FirstOrDefault(k => k.KullaniciID == kullaniciID);
             if (kullanici == null)
             {
                 // Kullanıcı bulunamazsa "Not Found" hatası döndürür.
@@ -78,19 +76,16 @@ namespace Gos_deneme.Controllers
 
         // Kullanıcının form üzerinden gönderdiği yeni bilgileri kaydeder.
         [HttpPost]
+        [Authorize]
         [ValidateAntiForgeryToken] // CSRF ataklarına karşı koruma sağlar.
         [EnableRateLimiting(HizSiniri.Hassas)]
         public IActionResult BilgiGuncelleme(BilgiGuncelleme model)
         {
             // Oturum kontrolü tekrar yapılır.
-            var kullaniciID = HttpContext.Session.GetString("KullaniciID");
-            if (string.IsNullOrEmpty(kullaniciID))
-            {
-                return RedirectToAction("GirisYap", "Auth");
-            }
+            var kullaniciID = User.KullaniciId();
 
             // Güncellenecek olan kullanıcıyı veritabanından bulur.
-            var kullanici = _context.Kullaniciler.FirstOrDefault(k => k.KullaniciID.ToString() == kullaniciID);
+            var kullanici = _context.Kullaniciler.FirstOrDefault(k => k.KullaniciID == kullaniciID);
             if (kullanici == null)
             {
                 return NotFound();

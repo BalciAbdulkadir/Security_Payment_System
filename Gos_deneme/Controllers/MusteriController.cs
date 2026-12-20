@@ -1,9 +1,9 @@
 ﻿using Gos_deneme.Data;
-using Gos_deneme.Filters;
 using Gos_deneme.Helpers;
 using Gos_deneme.Models;
 using Gos_deneme.Models.ViewModels;
 using Gos_deneme.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -17,7 +17,7 @@ namespace Gos_deneme.Controllers
 {
     // Müşterinin panelinde yapabileceği tüm işlemleri (sipariş yönetimi, ödeme, onay vb.) yönetir.
     // Bu controller'daki her action yalnızca "Musteri" rolüyle giriş yapmış kullanıcıya açıktır.
-    [RolGerekli("Musteri")]
+    [Authorize(Roles = "Musteri")]
     public class MusteriController : Controller
     {
         // Sipariş ödeme durumları. Para akışını belirleyen kontroller bu değerlere dayanır.
@@ -48,8 +48,8 @@ namespace Gos_deneme.Controllers
             _escrowService = escrowService;
         }
 
-        // Oturumdaki müşterinin ID'si. [RolGerekli] filtresi oturumun varlığını garanti eder.
-        private int AktifMusteriId => int.Parse(HttpContext.Session.GetString("KullaniciID")!);
+        // Giriş yapmış müşterinin ID'si. [Authorize] girişin varlığını garanti eder.
+        private int AktifMusteriId => User.KullaniciId();
 
         private static bool DurumEsit(string? durum, string beklenen) =>
             string.Equals(durum, beklenen, StringComparison.OrdinalIgnoreCase);

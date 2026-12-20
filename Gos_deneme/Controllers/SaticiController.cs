@@ -1,7 +1,8 @@
 ﻿using Gos_deneme.Data;
-using Gos_deneme.Filters;
+using Gos_deneme.Helpers;
 using Gos_deneme.Models;
 using Gos_deneme.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -13,7 +14,7 @@ namespace Gos_deneme.Controllers
 {
     // Satıcının panelinde yapabileceği tüm işlemleri (bakiye, sipariş yönetimi vb.) yönetir.
     // Bu controller'daki her action yalnızca "Satici" rolüyle giriş yapmış kullanıcıya açıktır.
-    [RolGerekli("Satici")]
+    [Authorize(Roles = "Satici")]
     public class SaticiController : Controller
     {
         private readonly MyDbContext _context;
@@ -41,7 +42,7 @@ namespace Gos_deneme.Controllers
         public IActionResult Index()
         {
             // Oturumdan giriş yapmış satıcının ID'sini alır.
-            int saticiId = int.Parse(HttpContext.Session.GetString("KullaniciID"));
+            int saticiId = User.KullaniciId();
             // İlgili satıcıyı veritabanından bulur.
             var satici = _context.Kullaniciler.FirstOrDefault(k => k.KullaniciID == saticiId && k.Rol == "Satici");
 
@@ -85,7 +86,7 @@ namespace Gos_deneme.Controllers
             }
 
             // Siparişi oluşturan satıcının ID'sini oturumdan alır.
-            var saticiId = int.Parse(HttpContext.Session.GetString("SaticiID"));
+            var saticiId = User.KullaniciId();
 
             // Yeni siparişin başlangıç bilgilerini ayarlar.
             siparis.SaticiID = saticiId;
@@ -118,7 +119,7 @@ namespace Gos_deneme.Controllers
         public IActionResult Siparislerim()
         {
             // Oturumdan giriş yapan satıcının ID'si alınır.
-            int listesaticiId = int.Parse(HttpContext.Session.GetString("KullaniciID"));
+            int listesaticiId = User.KullaniciId();
 
             // Satıcıya ait siparişler veritabanından çekilir.
             var siparisler = _context.Siparisler
@@ -132,7 +133,7 @@ namespace Gos_deneme.Controllers
         [HttpGet]
         public IActionResult DurumGuncelle(int id)
         {
-            int saticiId = int.Parse(HttpContext.Session.GetString("KullaniciID")!);
+            int saticiId = User.KullaniciId();
             // Satıcı yalnızca kendi siparişini görebilir/güncelleyebilir.
             var siparis = _context.Siparisler.FirstOrDefault(s => s.SiparisID == id && s.SaticiID == saticiId);
             if (siparis == null)
@@ -148,7 +149,7 @@ namespace Gos_deneme.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DurumGuncelle(int SiparisID, string SiparisDurum)
         {
-            int saticiId = int.Parse(HttpContext.Session.GetString("KullaniciID")!);
+            int saticiId = User.KullaniciId();
             var siparis = _context.Siparisler.FirstOrDefault(s => s.SiparisID == SiparisID && s.SaticiID == saticiId);
 
             // Satıcı durumu serbest metinle değil, sadece izin verilen değerlerle değiştirebilir;
@@ -200,7 +201,7 @@ namespace Gos_deneme.Controllers
                 return View();
             }
 
-            int saticiId = int.Parse(HttpContext.Session.GetString("KullaniciID")!);
+            int saticiId = User.KullaniciId();
 
             // Bakiye kontrolü ve düşümü tek bir koşullu UPDATE ile yapılır. Böylece aynı anda
             // gönderilen iki çekim isteği bakiyeyi eksiye düşüremez.

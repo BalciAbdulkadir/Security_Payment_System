@@ -25,7 +25,7 @@ public class GuvenlikTestleri : IClassFixture<UygulamaFabrikasi>
     public async Task GirisYapmamisKullanici_PanellereErisemez(string adres)
     {
         var r = await _app.YeniTarayici().Client.GetAsync(adres);
-        Assert.Equal("/Auth/GirisYap", r.Yonlendirme());
+        Assert.StartsWith("https://localhost/Auth/GirisYap", r.Yonlendirme());
     }
 
     [Theory]
@@ -159,6 +159,29 @@ public class GuvenlikTestleri : IClassFixture<UygulamaFabrikasi>
         var r = await _app.YeniTarayici().Client.GetAsync("/Auth/GirisYap");
         Assert.Equal("nosniff", r.Headers.GetValues("X-Content-Type-Options").Single());
         Assert.Equal("DENY", r.Headers.GetValues("X-Frame-Options").Single());
+    }
+
+    [Fact]
+    public async Task Giris_DisAdreseYonlendirmez()
+    {
+        var t = _app.YeniTarayici();
+        var email = Eposta("yonlendir");
+        await t.KayitOl(email, "Musteri");
+        var r = await t.Post("/Auth/GirisYap?returnUrl=https://kotu.site/", new() { ["email"] = email, ["sifre"] = "sifre123" });
+        Assert.Equal("/Musteri", r.Yonlendirme());
+    }
+
+    [Fact]
+    public async Task Cikistan_SonraPanelErisilemez()
+    {
+        var t = _app.YeniTarayici();
+        var email = Eposta("cikan");
+        await t.KayitOl(email, "Musteri");
+        await t.GirisYap(email);
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await t.Client.GetAsync("/Musteri/Index")).StatusCode);
+
+        await t.Post("/Auth/CikisYap", new(), "/Musteri/Index");
+        Assert.StartsWith("https://localhost/Auth/GirisYap", (await t.Client.GetAsync("/Musteri/Index")).Yonlendirme());
     }
 
     [Fact]

@@ -1,12 +1,15 @@
 ﻿using Gos_deneme.Data;
 using Gos_deneme.Models;
 using Gos_deneme.Services;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using System;
 using System.Linq;
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 
@@ -50,7 +53,7 @@ namespace Gos_deneme.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [EnableRateLimiting(HizSiniri.Hassas)]
-        public IActionResult GirisYap(string email, string sifre)
+        public async Task<IActionResult> GirisYap(string email, string sifre, string? returnUrl = null)
         {
             // Veritabanında e-posta adresine göre kullanıcıyı bulur.
             var kullanici = _context.Kullaniciler.FirstOrDefault(k => k.Email == email);
@@ -75,13 +78,23 @@ namespace Gos_deneme.Controllers
 
             // Girişten önce oturumda kalan her şey (yarım kalmış sıfırlama vb.) temizlenir.
             HttpContext.Session.Clear();
-            HttpContext.Session.SetString("Rol", kullanici.Rol ?? string.Empty);
-            HttpContext.Session.SetString("KullaniciID", kullanici.KullaniciID.ToString()!);
 
-            // Kullanıcı bir satıcı ise, SaticiID'sini de oturuma ekler.
-            if (kullanici.Rol == "Satici")
+            // Kimlik çerezi her girişte sıfırdan üretilir (session fixation'a karşı).
+            var claims = new List<Claim>
             {
-                HttpContext.Session.SetString("SaticiID", kullanici.KullaniciID.ToString()!);
+                new(ClaimTypes.NameIdentifier, kullanici.KullaniciID!.Value.ToString()),
+                new(ClaimTypes.Name, kullanici.Email ?? string.Empty),
+                new(ClaimTypes.Role, kullanici.Rol ?? string.Empty),
+            };
+            await HttpContext.SignInAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme,
+                new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)));
+
+            // Giriş sayfasına bir panelden yönlendirildiyse oraya geri dönülür.
+            // Sadece site içi adreslere izin verilir (open redirect'e karşı).
+            if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+            {
+                return LocalRedirect(returnUrl);
             }
 
             // Kullanıcının rolüne göre ilgili panele yönlendirir.
@@ -169,9 +182,10 @@ namespace Gos_deneme.Controllers
         // POST + CSRF token: başka bir sitedeki <img src="/Auth/CikisYap"> kullanıcıyı çıkış yaptıramaz.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult CikisYap()
+        public async Task<IActionResult> CikisYap()
         {
             HttpContext.Session.Clear();
+            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return RedirectToAction("GirisYap");
         }
 

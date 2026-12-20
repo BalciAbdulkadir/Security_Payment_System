@@ -3,6 +3,7 @@ using Gos_deneme.Data;
 using Gos_deneme.Helpers;
 using Gos_deneme.Models;
 using Gos_deneme.Services;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
@@ -24,6 +25,27 @@ builder.Services.AddDbContext<MyDbContext>(options =>
 //Şifre Hash'leme için gerekli olan servisleri ekle
 builder.Services.AddScoped<IPasswordHasher<ApplicationUser>, PasswordHasher<ApplicationUser>>();
 
+
+// Kimlik doğrulama: giriş yapan kullanıcıya imzalı ve şifreli bir kimlik çerezi verilir;
+// rol bilgisi bu çerezdeki claim'lerden okunur ve [Authorize(Roles = ...)] ile kontrol edilir.
+// (Eskiden rol session'da düz bir string olarak tutuluyordu ve hiçbir yerde kontrol edilmiyordu.)
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/Auth/GirisYap";
+        options.Cookie.Name = "GOS.Kimlik";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
+        options.SlidingExpiration = true;
+        // Giriş yapmış ama yetkisi olmayan kullanıcı (ör. müşteri → admin paneli) 403 alır.
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        };
+    });
 
 // ? MVC ve Session servislerini ekle
 builder.Services.AddControllersWithViews();
@@ -104,11 +126,12 @@ app.UseStaticFiles();
 
 app.UseRouting();
 
-// Rol kontrolü session'ı okuduğu için session, yetkilendirmeden önce eklenmelidir.
+// Session artık sadece kısa ömürlü akış bilgisi (şifre sıfırlama / ödeme doğrulama kodu) için kullanılıyor.
 app.UseSession();
 
 app.UseRateLimiter();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 // ? Default route
