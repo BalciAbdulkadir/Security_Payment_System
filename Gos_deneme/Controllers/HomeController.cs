@@ -2,6 +2,7 @@
 using Gos_deneme.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Logging;
 using System.Diagnostics;
 using System.Linq;
@@ -78,6 +79,7 @@ namespace Gos_deneme.Controllers
         // Kullanıcının form üzerinden gönderdiği yeni bilgileri kaydeder.
         [HttpPost]
         [ValidateAntiForgeryToken] // CSRF ataklarına karşı koruma sağlar.
+        [EnableRateLimiting(HizSiniri.Hassas)]
         public IActionResult BilgiGuncelleme(BilgiGuncelleme model)
         {
             // Oturum kontrolü tekrar yapılır.

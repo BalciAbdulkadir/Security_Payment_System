@@ -6,6 +6,7 @@ using Gos_deneme.Models.ViewModels;
 using Gos_deneme.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Linq;
@@ -115,6 +116,7 @@ namespace Gos_deneme.Controllers
         // Formdan gelen sipariş ID'sini alıp müşterinin hesabına ekler.
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting(HizSiniri.Hassas)]
         public IActionResult SiparisEkle(int siparisID)
         {
             var musteriID = AktifMusteriId;
@@ -180,6 +182,7 @@ namespace Gos_deneme.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         // CVV parametresi bilerek alınmıyor: form gönderse bile sunucuya bağlanmaz, hiçbir yere yazılmaz.
+        [EnableRateLimiting(HizSiniri.Hassas)]
         public async Task<IActionResult> OdemeYap(int siparisID, string kartNo, string sonKullanmaTarih)
         {
             var kartRakamlari = new string((kartNo ?? "").Where(char.IsDigit).ToArray());
@@ -257,6 +260,7 @@ namespace Gos_deneme.Controllers
         // Girilen doğrulama kodunu kontrol eder.
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting(HizSiniri.Hassas)]
         public async Task<IActionResult> DogrulamaKoduGir(string girilenKod)
         {
             var dogruKod = HttpContext.Session.GetString(SessionOdemeKodu);

@@ -4,6 +4,8 @@ using Gos_deneme.Helpers;
 using Gos_deneme.Models;
 using Gos_deneme.Services;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using QuestPDF.Infrastructure;
 
@@ -38,6 +40,28 @@ builder.Services.AddSession(options =>
 
 
 
+// Kaba kuvvet denemelerine karşı hız sınırı: giriş, kayıt, şifre sıfırlama ve doğrulama kodu
+// gibi hassas POST'lar aynı IP'den dakikada en fazla 10 kez kabul edilir.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(HizSiniri.Hassas, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "bilinmiyor",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+    options.OnRejected = async (context, token) =>
+    {
+        context.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
+        await context.HttpContext.Response.WriteAsync(
+            "Çok fazla deneme yaptınız. Lütfen bir dakika sonra tekrar deneyin.", token);
+    };
+});
+
 //Email servisi
 builder.Services.AddScoped<EmailService>();
 
@@ -62,12 +86,25 @@ if (!app.Environment.IsDevelopment())
 
 
 app.UseHttpsRedirection();
+
+// Temel güvenlik başlıkları: MIME sniffing, clickjacking (iframe içine alma) ve referer sızıntısına karşı.
+app.Use(async (context, next) =>
+{
+    var headers = context.Response.Headers;
+    headers["X-Content-Type-Options"] = "nosniff";
+    headers["X-Frame-Options"] = "DENY";
+    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    headers["Content-Security-Policy"] = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
+    await next();
+});
 app.UseStaticFiles();
 
 app.UseRouting();
 
 // Rol kontrolü session'ı okuduğu için session, yetkilendirmeden önce eklenmelidir.
 app.UseSession();
+
+app.UseRateLimiter();
 
 app.UseAuthorization();
 
@@ -77,3 +114,12 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}");
 
 app.Run();
+
+// Hız sınırı politika adları (controller'larda [EnableRateLimiting] ile kullanılır).
+public static class HizSiniri
+{
+    public const string Hassas = "hassas";
+}
+
+// Entegrasyon testlerinin (WebApplicationFactory) Program sınıfına erişebilmesi için.
+public partial class Program { }

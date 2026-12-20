@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Text.Encodings.Web;
 using System.Net.Mail;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
@@ -69,7 +70,8 @@ namespace Gos_deneme.Services
         public async Task SiparisDurumuGuncelleMailGonder(string toEmail, int siparisId, string yeniDurum)
         {
             string subject = $"Sipariş #{siparisId} Durum Güncellemesi";
-            string body = $"Merhaba, \n\nSiparişinizin durumu '{yeniDurum}' olarak güncellenmiştir.\n\nTeşekkür eder, iyi günler dileriz.";
+            // Durum metni kullanıcı girdisinden gelebileceği için HTML'e kaçışlanarak eklenir.
+            string body = $"Merhaba,<br><br>Siparişinizin durumu '<b>{HtmlEncoder.Default.Encode(yeniDurum)}</b>' olarak güncellenmiştir.<br><br>Teşekkür eder, iyi günler dileriz.";
 
             await SendEmailAsync(toEmail, subject, body);
         }
@@ -78,7 +80,7 @@ namespace Gos_deneme.Services
         public async Task DogrulamaKoduGonder(string toEmail, int siparisId, string kod)
         {
             string subject = $"Sipariş #{siparisId} İçin Ödeme Doğrulama Kodu";
-            string body = $"Merhaba, \n\nÖdemenizi tamamlamak için lütfen aşağıdaki doğrulama kodunu giriniz:\n\n<b>Kod: {kod}</b>\n\nBu kod kısa bir süre için geçerlidir.\n\nTeşekkür eder, iyi günler dileriz.";
+            string body = $"Merhaba,<br><br>Ödemenizi tamamlamak için lütfen aşağıdaki doğrulama kodunu giriniz:<br><br><b>Kod: {kod}</b><br><br>Bu kod 10 dakika geçerlidir. Bu ödemeyi siz başlatmadıysanız kodu kimseyle paylaşmayın.<br><br>Teşekkür eder, iyi günler dileriz.";
 
             await SendEmailAsync(toEmail, subject, body);
         }

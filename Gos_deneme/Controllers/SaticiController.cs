@@ -18,12 +18,23 @@ namespace Gos_deneme.Controllers
     {
         private readonly MyDbContext _context;
         private readonly EmailService _emailService;
+        private readonly IConfiguration _configuration;
+
+        // E-postalardaki site linki. Sabit "localhost" yerine yapılandırmadan (AppSettings:SiteUrl) okunur.
+        // Request'in Host başlığı kullanılmaz: saldırgan Host başlığını değiştirip e-postaya
+        // kendi sitesinin linkini koydurabilirdi (host header injection).
+        private string GirisAdresi()
+        {
+            var siteUrl = (_configuration["AppSettings:SiteUrl"] ?? "").TrimEnd('/');
+            return string.IsNullOrEmpty(siteUrl) ? "/Auth/GirisYap" : siteUrl + "/Auth/GirisYap";
+        }
 
         // Gerekli servisleri (veritabanı, e-posta) dependency injection ile alır.
-        public SaticiController(MyDbContext context, EmailService emailService)
+        public SaticiController(MyDbContext context, EmailService emailService, IConfiguration configuration)
         {
             _context = context;
             _emailService = emailService;
+            _configuration = configuration;
         }
 
         // Satıcı panelinin ana sayfasını (dashboard) oluşturur.
@@ -100,7 +111,7 @@ namespace Gos_deneme.Controllers
                         siparis.Email,
                         "Sipariş Bilginiz",
                         $"Merhaba, adınıza bir sipariş oluşturuldu. Siparişi üzerinize almak için web sitemizi ziyaret ederek Sipariş Numaranızı giriniz. Sipariş Numaranız: {siparis.SiparisID}.\n " +
-                        $"Web sitesine gitmek için <a href='https://localhost:7144/Auth/GirisYap'>buraya tıklayın</a>."
+                        $"Web sitesine gitmek için <a href='{GirisAdresi()}'>buraya tıklayın</a>."
                 );
             }
 

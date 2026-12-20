@@ -4,6 +4,7 @@ using Gos_deneme.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using System;
 using System.Linq;
 using System.Security.Cryptography;
@@ -48,6 +49,7 @@ namespace Gos_deneme.Controllers
         // Kullanıcının giriş bilgilerini doğrular ve oturum başlatır.
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting(HizSiniri.Hassas)]
         public IActionResult GirisYap(string email, string sifre)
         {
             // Veritabanında e-posta adresine göre kullanıcıyı bulur.
@@ -102,6 +104,7 @@ namespace Gos_deneme.Controllers
         //Yeni kullanıcı bilgilerini alır ve veritabanına kaydeder.
         [HttpPost]
         [ValidateAntiForgeryToken] // CSRF ataklarına karşı koruma sağlar.
+        [EnableRateLimiting(HizSiniri.Hassas)]
         public IActionResult KayitOl(
             // Sadece formda gerçekten bulunan alanlar bağlanır. Bakiye, KullaniciID, MusteriID,
             // SaticiID gibi alanlar istekle gönderilse bile modele yazılmaz (mass assignment koruması).
@@ -179,6 +182,7 @@ namespace Gos_deneme.Controllers
         // Girilen e-posta adresine bir şifre sıfırlama kodu gönderir.
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting(HizSiniri.Hassas)]
         public async Task<IActionResult> SifremiUnuttum(string email)
         {
             var kullanici = _context.Kullaniciler.FirstOrDefault(k => k.Email == email);
@@ -226,6 +230,7 @@ namespace Gos_deneme.Controllers
         // Kullanıcının girdiği kod ile session'daki kodu karşılaştırır.
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting(HizSiniri.Hassas)]
         public IActionResult KoduDogrula(string kod)
         {
             var sessionKodu = HttpContext.Session.GetString(SessionSifirlamaKodu);
@@ -270,6 +275,7 @@ namespace Gos_deneme.Controllers
         // Kullanıcının girdiği yeni şifreyi kaydeder.
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting(HizSiniri.Hassas)]
         public IActionResult YeniSifre(string yeniSifre)
         {
             // Kod doğrulama adımı geçilmeden bu adıma doğrudan istek atılırsa reddedilir.
