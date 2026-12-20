@@ -21,13 +21,28 @@ Geleneksel e-ticarette yaşanan "ürün gelmedi", "yanlış ürün geldi" veya "
     5.  Sistem, komisyonu düştükten sonra sipariş tutarını satıcının bakiyesine aktarır.
 
 * **Anlaşmazlık Yönetimi:**
-    * Müşteri, ürünle ilgili bir sorun yaşarsa "Anlaşmazlık Oluştur" seçeneğini kullanabilir.
-    * Anlaşmazlıklar, Admin paneline düşer ve admin tarafından çözüme kavuşturulur.
+    * Müşteri, ödemesi yapılmış ama henüz onaylamadığı bir sipariş için şikayet açabilir. Şikayet açıldığı anda **para dondurulur**: müşteri onay veremez, satıcıya aktarım yapılamaz.
+    * Admin iki karardan birini verir: **Satıcıya Aktar** (komisyon düşülerek) veya **Müşteriye İade Et**. Her iki taraf da e-postayla bilgilendirilir.
+
+* **Ödeme durumları** (`Gos_deneme/Models/Durumlar.cs`):
+    ```
+    Ödeme bekleniyor ─(kart + 2FA)─▶ Doğrulama bekleniyor ─(kod)─▶ Müşteri Onayı bekleniyor   [para sistemde]
+         Müşteri Onayı bekleniyor ─(müşteri "Teslim Aldım")─▶ Ödeme Tamamlandı             [satıcıya geçti]
+         Müşteri Onayı bekleniyor ─(müşteri şikayet)───────▶ Anlaşmazlıkta                [para donduruldu]
+         Anlaşmazlıkta ─(admin: satıcı haklı)─▶ Ödeme Tamamlandı
+         Anlaşmazlıkta ─(admin: müşteri haklı)─▶ İade Edildi
+    ```
+    Para aktaran her adım, koşullu (atomik) `UPDATE` ve transaction ile yapılır: aynı sipariş iki kez ödenemez, iki kez onaylanamaz.
 
 * **Güvenlik:**
-    * **Şifre Güvenliği:** Kullanıcı şifreleri, ASP.NET Core Identity'nin `PasswordHasher` altyapısı kullanılarak güçlü bir şekilde hash'lenir.
-    * **Veri Şifreleme:** Kredi kartı gibi hassas veriler, veritabanına kaydedilmeden önce **AES-128** standardında şifrelenir.
-    * **CSRF Koruması:** Tüm form işlemleri, siteler arası sahtecilik (CSRF) ataklarına karşı korunmaktadır.
+    * **Kimlik doğrulama:** Cookie authentication; roller `[Authorize(Roles = ...)]` ile kontrol edilir. Yetkisiz rol 403 alır.
+    * **Şifre Güvenliği:** Şifreler ASP.NET Core Identity'nin `PasswordHasher`'ı ile hash'lenir. Giriş hatasında e-postanın kayıtlı olup olmadığı belli olmaz.
+    * **Şifre sıfırlama ve ödeme 2FA:** 6 haneli kodlar kriptografik üreteçle üretilir, 10 dakika geçerlidir, 5 deneme hakkı vardır. Ödeme kodu müşterinin kendi hesap e-postasına gider.
+    * **Kart verisi:** CVV **saklanmaz** (PCI DSS). Kart numarasının sadece maskeli hali (son 4 hane) tutulur, son kullanma tarihi AES-128 ile şifrelenir. Kart numarası Luhn kontrolünden geçer.
+    * **CSRF:** Durum değiştiren tüm işlemler POST + anti-forgery token ile çalışır.
+    * **Hız sınırı:** Giriş, kayıt, şifre sıfırlama, kod doğrulama ve ödeme için IP başına dakikada 10 istek.
+    * **Güvenlik başlıkları:** `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, CSP `frame-ancestors`.
+    * **Sırlar:** Şifreleme anahtarı ve e-posta şifresi repoda değil; user-secrets / ortam değişkeni.
 
 * **Ek Modüller:**
     * **E-posta Bildirimleri:** Şifre sıfırlama, sipariş durum güncellemeleri ve 2FA kodları için otomatik e-posta gönderimi.
@@ -41,8 +56,10 @@ Geleneksel e-ticarette yaşanan "ürün gelmedi", "yanlış ürün geldi" veya "
     * Entity Framework Core 8 (Code-First)
     * Microsoft SQL Server
 * **Kimlik Doğrulama & Güvenlik:**
+    * Cookie Authentication + rol bazlı yetkilendirme
     * ASP.NET Core Identity (sadece `PasswordHasher` için)
-    * Session Bazlı Oturum Yönetimi
+    * Session (sadece doğrulama kodu akışları için)
+    * ASP.NET Core Rate Limiting
     * AES-128 simetrik şifreleme (`System.Security.Cryptography`)
 * **Kütüphaneler & Servisler:**
     * **QuestPDF:** Dinamik PDF raporları oluşturmak için.
@@ -74,11 +91,26 @@ Geleneksel e-ticarette yaşanan "ürün gelmedi", "yanlış ürün geldi" veya "
     * `EncryptionKey` 16 byte (AES-128) olmalıdır. Anahtar değişirse daha önce şifrelenmiş kart verileri çözülemez.
 
 4.  **Veritabanını Oluşturun (Migrations):**
-    * Paket Yöneticisi Konsolu'nu (Package Manager Console) açın.
-    * Veritabanı geçişlerini uygulamak için aşağıdaki komutu çalıştırın:
-    ```bash
-    Update-Database
+    * **Yeni veritabanı:** Paket Yöneticisi Konsolu'nda `Update-Database` (veya `dotnet ef database update`).
+    * **Migration'lar eklenmeden önce oluşturulmuş mevcut veritabanı:** önce yedek alın, sonra [`docs/mevcut-veritabani-gecisi.sql`](docs/mevcut-veritabani-gecisi.sql) betiğini çalıştırın. Betik şemayı günceller ve `InitialCreate`'i uygulanmış olarak işaretler.
+    * **İlk admin hesabı:** Kayıt formundan admin olunamaz (bilerek). Normal kayıt olup veritabanında rolü güncelleyin:
+    ```sql
+    UPDATE Kullaniciler SET Rol = 'Admin' WHERE Email = 'admin@ornek.com';
     ```
 
 5.  **Uygulamayı Çalıştırın:**
     * Visual Studio üzerinden projeyi başlatın (F5 veya Ctrl+F5).
+    * E-postalardaki site linki `AppSettings:SiteUrl` ayarından gelir.
+
+## 🧪 Testler
+
+```bash
+dotnet test
+```
+
+`Gos_deneme.Tests` projesi uygulamayı bellek içi SQLite veritabanı ve sahte e-posta servisiyle uçtan uca çalıştırır (SQL Server veya SMTP gerekmez). Yetki kontrolleri, escrow akışı, anlaşmazlık, şifre sıfırlama, kart doğrulama ve tüm sayfaların render edilmesi test edilir. Testler her PR'da GitHub Actions ile otomatik çalışır.
+
+## ⚠️ Bilinen Sınırlamalar
+
+* Gerçek bir ödeme sağlayıcısı (iyzico, Stripe vb.) entegre değildir. "Ödeme", "aktarım" ve "iade" sistem içi bakiye ve durum değişiklikleridir.
+* Şifre değiştirildiğinde diğer cihazlardaki açık oturumlar en fazla 30 dakika daha geçerli kalır.
