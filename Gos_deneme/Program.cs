@@ -25,7 +25,16 @@ builder.Services.AddScoped<IPasswordHasher<ApplicationUser>, PasswordHasher<Appl
 
 // ? MVC ve Session servislerini ekle
 builder.Services.AddControllersWithViews();
-builder.Services.AddSession();
+builder.Services.AddSession(options =>
+{
+    // Oturum çerezi JavaScript'ten okunamaz, yalnızca HTTPS üzerinden gönderilir
+    // ve başka sitelerden gelen isteklere eklenmez.
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.IsEssential = true;
+    options.IdleTimeout = TimeSpan.FromMinutes(30);
+});
 
 
 
@@ -54,9 +63,10 @@ app.UseStaticFiles();
 
 app.UseRouting();
 
-app.UseAuthorization();
- 
+// Rol kontrolü session'ı okuduğu için session, yetkilendirmeden önce eklenmelidir.
 app.UseSession();
+
+app.UseAuthorization();
 
 // ? Default route
 app.MapControllerRoute(

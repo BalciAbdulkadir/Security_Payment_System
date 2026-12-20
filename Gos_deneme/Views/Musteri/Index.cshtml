@@ -50,12 +50,16 @@
                                 {
                                     <span class="badge bg-success">Onaylandı</span>
                                 }
-                                else
+                                else if (string.Equals(s.OdemeDurumu, Gos_deneme.Controllers.MusteriController.DurumMusteriOnayiBekleniyor, StringComparison.OrdinalIgnoreCase))
                                 {
                                     <form asp-action="MusteriOnayla" asp-controller="Musteri" method="post">
                                         <input type="hidden" name="siparisId" value="@s.SiparisID" />
                                         <button type="submit" class="btn btn-sm btn-success">Teslim Aldım</button>
                                     </form>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">Önce ödeme yapılmalı</span>
                                 }
                             </td>
                         </tr>

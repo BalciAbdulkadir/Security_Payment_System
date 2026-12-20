@@ -1,4 +1,5 @@
 ﻿using Gos_deneme.Data;
+using Gos_deneme.Filters;
 using Gos_deneme.Helpers;
 using Gos_deneme.Models;
 using Gos_deneme.Models.ViewModels;
@@ -8,13 +9,30 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
 
 namespace Gos_deneme.Controllers
 {
     // Müşterinin panelinde yapabileceği tüm işlemleri (sipariş yönetimi, ödeme, onay vb.) yönetir.
+    // Bu controller'daki her action yalnızca "Musteri" rolüyle giriş yapmış kullanıcıya açıktır.
+    [RolGerekli("Musteri")]
     public class MusteriController : Controller
     {
+        // Sipariş ödeme durumları. Para akışını belirleyen kontroller bu değerlere dayanır.
+        public const string DurumOdemeBekleniyor = "Ödeme bekleniyor";
+        public const string DurumDogrulamaBekleniyor = "Doğrulama bekleniyor";
+        public const string DurumMusteriOnayiBekleniyor = "Müşteri Onayı bekleniyor";
+        public const string DurumOdemeTamamlandi = "Ödeme Tamamlandı";
+
+        // Ödeme doğrulama kodu ayarları.
+        private static readonly TimeSpan OdemeKoduOmru = TimeSpan.FromMinutes(10);
+        private const int OdemeKoduMaksDeneme = 5;
+        private const string SessionOdemeKodu = "OdemeDogrulamaKodu";
+        private const string SessionOdemeSiparisID = "OdemeDogrulamaSiparisID";
+        private const string SessionOdemeSonGecerlilik = "OdemeDogrulamaSonGecerlilik";
+        private const string SessionOdemeDeneme = "OdemeDogrulamaDeneme";
+
         private readonly MyDbContext _context;
         private readonly EmailService _emailService;
         private readonly SifrelemeHelper _sifrelemeHelper;
@@ -27,11 +45,23 @@ namespace Gos_deneme.Controllers
             _sifrelemeHelper = sifrelemeHelper;
         }
 
+        // Oturumdaki müşterinin ID'si. [RolGerekli] filtresi oturumun varlığını garanti eder.
+        private int AktifMusteriId => int.Parse(HttpContext.Session.GetString("KullaniciID")!);
+
+        private static bool DurumEsit(string? durum, string beklenen) =>
+            string.Equals(durum, beklenen, StringComparison.OrdinalIgnoreCase);
+
+        // Siparişi yalnızca oturumdaki müşteriye aitse getirir; başkasının siparişine erişim engellenir.
+        private Task<Siparisler?> MusterininSiparisiAsync(int siparisId)
+        {
+            var musteriId = AktifMusteriId;
+            return _context.Siparisler.FirstOrDefaultAsync(s => s.SiparisID == siparisId && s.MusteriID == musteriId);
+        }
+
         // Müşterinin ana panelini gösterir, tüm siparişlerini listeler.
         public IActionResult Index()
         {
-            // Session'dan giriş yapmış müşterinin ID'sini alır.
-            var musteriId = int.Parse(HttpContext.Session.GetString("KullaniciID"));
+            var musteriId = AktifMusteriId;
             // Sadece o müşteriye ait olan siparişleri veritabanından çeker.
             var siparisler = _context.Siparisler
                 .Where(s => s.MusteriID == musteriId)
@@ -43,7 +73,7 @@ namespace Gos_deneme.Controllers
         // Ödeme durumu "Ödeme Bekleniyor" olan siparişleri listeler.
         public IActionResult OdemeBekleyenler()
         {
-            var musteriId = int.Parse(HttpContext.Session.GetString("KullaniciID"));
+            var musteriId = AktifMusteriId;
             // Müşteriye ait ve ödeme bekleyen siparişleri filtreler.
             var bekleyenSiparisler = _context.Siparisler
                 .Where(s => s.MusteriID == musteriId && s.OdemeDurumu == "Ödeme Bekleniyor")
@@ -53,15 +83,15 @@ namespace Gos_deneme.Controllers
         }
 
         // Belirli bir siparişin detaylarını gösterir.
-        public IActionResult Detay(int id)
+        public async Task<IActionResult> Detay(int id)
         {
-            var siparis = _context.Siparisler.FirstOrDefault(s => s.SiparisID == id);
-            var odeme = _context.Odemeler.FirstOrDefault(o => o.SiparisID == id);
-
+            var siparis = await MusterininSiparisiAsync(id);
             if (siparis == null)
             {
                 return NotFound();
             }
+
+            var odeme = _context.Odemeler.FirstOrDefault(o => o.SiparisID == id);
 
             // Sipariş ve ödeme bilgilerini tek bir modelde birleştirerek View'e gönderir.
             var model = new SiparisDetayViewModel
@@ -85,7 +115,7 @@ namespace Gos_deneme.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult SiparisEkle(int siparisID)
         {
-            var musteriID = int.Parse(HttpContext.Session.GetString("KullaniciID"));
+            var musteriID = AktifMusteriId;
             var siparis = _context.Siparisler.FirstOrDefault(s => s.SiparisID == siparisID);
 
             if (siparis == null)
@@ -111,12 +141,18 @@ namespace Gos_deneme.Controllers
 
         // Kredi kartı bilgilerinin girileceği ödeme sayfasını hazırlar.
         [HttpGet]
-        public IActionResult OdemeYap(int id)
+        public async Task<IActionResult> OdemeYap(int id)
         {
-            var siparis = _context.Siparisler.FirstOrDefault(s => s.SiparisID == id);
+            var siparis = await MusterininSiparisiAsync(id);
             if (siparis == null)
             {
                 return NotFound();
+            }
+
+            if (!OdemeYapilabilirMi(siparis))
+            {
+                TempData["ErrorMessage"] = "Bu sipariş için ödeme yapılamaz.";
+                return RedirectToAction("Index");
             }
 
             // Sipariş ID ve tutarını formda kullanmak üzere ViewBag'e atar.
@@ -126,15 +162,35 @@ namespace Gos_deneme.Controllers
             return View();
         }
 
+        // Ödeme sadece ödenmemiş (veya doğrulaması yarım kalmış) siparişler için yapılabilir.
+        private static bool OdemeYapilabilirMi(Siparisler siparis) =>
+            !siparis.MusteriOnay
+            && siparis.OdemeTutar is > 0
+            && (DurumEsit(siparis.OdemeDurumu, DurumOdemeBekleniyor)
+                || DurumEsit(siparis.OdemeDurumu, DurumDogrulamaBekleniyor));
+
         // Ödeme formundan gelen bilgileri işler, kart bilgilerini şifreler ve 2FA kodunu gönderir.
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> OdemeYap(int siparisID, string kartNo, string sonKullanmaTarih, string cvv)
         {
-            var siparis = await _context.Siparisler.FirstOrDefaultAsync(s => s.SiparisID == siparisID);
+            var siparis = await MusterininSiparisiAsync(siparisID);
             if (siparis == null)
             {
                 return NotFound();
+            }
+
+            if (!OdemeYapilabilirMi(siparis))
+            {
+                TempData["ErrorMessage"] = "Bu sipariş için ödeme yapılamaz.";
+                return RedirectToAction("Index");
+            }
+
+            // Doğrulaması yarım kalmış önceki deneme varsa, yerine yenisi yazılır.
+            var oncekiOdeme = await _context.Odemeler.FirstOrDefaultAsync(o => o.SiparisID == siparisID);
+            if (oncekiOdeme != null)
+            {
+                _context.Odemeler.Remove(oncekiOdeme);
             }
 
             var odeme = new Odemeler
@@ -149,25 +205,28 @@ namespace Gos_deneme.Controllers
             };
 
             _context.Odemeler.Add(odeme);
-            // Ödeme sonrası siparişin durumunu günceller.
-            siparis.OdemeDurumu = "Doğrulama bekleniyor";
+            siparis.OdemeDurumu = DurumDogrulamaBekleniyor;
             await _context.SaveChangesAsync();
 
-            // Müşterinin e-posta adresini alır.
-            string kullaniciEmail = siparis.Email;
-            // 6 haneli rastgele bir doğrulama kodu üretir.
-            string kod = new Random().Next(100000, 999999).ToString();
-            // Kodu ve sipariş ID'sini bir sonraki adım için geçici olarak saklar.
-            TempData["DogrulamaKodu"] = kod;
-            TempData["SiparisID"] = siparisID;
-
-            // Eğer e-posta adresi varsa, doğrulama kodunu gönderir.
-            if (!string.IsNullOrEmpty(kullaniciEmail))
+            // Doğrulama kodu, satıcının siparişe yazdığı adrese DEĞİL, ödemeyi yapan
+            // müşterinin kendi hesabındaki e-posta adresine gönderilir.
+            var musteri = await _context.Kullaniciler.FindAsync(AktifMusteriId);
+            if (musteri == null || string.IsNullOrEmpty(musteri.Email))
             {
-                await _emailService.DogrulamaKoduGonder(kullaniciEmail, siparisID, kod);
+                TempData["ErrorMessage"] = "Hesabınızda kayıtlı bir e-posta adresi yok; doğrulama kodu gönderilemedi.";
+                return RedirectToAction("Index");
             }
 
-            // Kullanıcıyı kod girme sayfasına yönlendirir.
+            // 6 haneli kod kriptografik üreteçle oluşturulur ve sunucu tarafındaki session'da,
+            // siparişe bağlı, süreli ve deneme sınırlı olarak tutulur.
+            string kod = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+            HttpContext.Session.SetString(SessionOdemeKodu, kod);
+            HttpContext.Session.SetInt32(SessionOdemeSiparisID, siparisID);
+            HttpContext.Session.SetString(SessionOdemeSonGecerlilik, DateTime.UtcNow.Add(OdemeKoduOmru).Ticks.ToString());
+            HttpContext.Session.SetInt32(SessionOdemeDeneme, 0);
+
+            await _emailService.DogrulamaKoduGonder(musteri.Email, siparisID, kod);
+
             return RedirectToAction("DogrulamaKoduGir");
         }
 
@@ -181,40 +240,65 @@ namespace Gos_deneme.Controllers
         // Girilen doğrulama kodunu kontrol eder.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult DogrulamaKoduGir(string girilenKod)
+        public async Task<IActionResult> DogrulamaKoduGir(string girilenKod)
         {
-            // TempData'da saklanan doğru kodu ve sipariş ID'sini alır.
-            string dogruKod = TempData["DogrulamaKodu"] as string;
-            int siparisID = (int)(TempData["SiparisID"] ?? 0);
+            var dogruKod = HttpContext.Session.GetString(SessionOdemeKodu);
+            var siparisID = HttpContext.Session.GetInt32(SessionOdemeSiparisID);
+            var sonGecerlilik = HttpContext.Session.GetString(SessionOdemeSonGecerlilik);
+            var deneme = HttpContext.Session.GetInt32(SessionOdemeDeneme) ?? 0;
 
-            // Kod yanlış girilirse tekrar denenebilmesi için veriyi tutar.
-            TempData.Keep("DogrulamaKodu");
-            TempData.Keep("SiparisID");
-
-            if (girilenKod == dogruKod)
+            if (string.IsNullOrEmpty(dogruKod) || siparisID == null
+                || !long.TryParse(sonGecerlilik, out var ticks) || DateTime.UtcNow.Ticks > ticks
+                || deneme >= OdemeKoduMaksDeneme)
             {
-                // Kod doğruysa, siparişin durumunu günceller.
-                var siparis = _context.Siparisler.FirstOrDefault(x => x.SiparisID == siparisID);
-                if (siparis != null)
-                {
-                    siparis.OdemeDurumu = "Müşteri Onayı bekleniyor";
-                    _context.SaveChanges();
-                }
-
-                TempData["SuccessMessage"] = "Ödeme başarılı şekilde tamamlandı.";
+                OdemeKoduOturumunuTemizle();
+                TempData["ErrorMessage"] = "Doğrulama kodunun süresi doldu veya deneme hakkınız bitti. Lütfen ödemeyi tekrar başlatın.";
                 return RedirectToAction("Index");
             }
-            else
+
+            if (string.IsNullOrEmpty(girilenKod)
+                || !CryptographicOperations.FixedTimeEquals(
+                        System.Text.Encoding.UTF8.GetBytes(girilenKod.Trim()),
+                        System.Text.Encoding.UTF8.GetBytes(dogruKod)))
             {
+                HttpContext.Session.SetInt32(SessionOdemeDeneme, deneme + 1);
                 ViewBag.Hata = "Doğrulama kodu yanlış, lütfen tekrar deneyin.";
                 return View();
             }
+
+            OdemeKoduOturumunuTemizle();
+
+            var siparis = await MusterininSiparisiAsync(siparisID.Value);
+            if (siparis == null || !DurumEsit(siparis.OdemeDurumu, DurumDogrulamaBekleniyor))
+            {
+                TempData["ErrorMessage"] = "Bu sipariş için doğrulama yapılamaz.";
+                return RedirectToAction("Index");
+            }
+
+            siparis.OdemeDurumu = DurumMusteriOnayiBekleniyor;
+            await _context.SaveChangesAsync();
+
+            TempData["SuccessMessage"] = "Ödeme başarılı şekilde tamamlandı.";
+            return RedirectToAction("Index");
+        }
+
+        private void OdemeKoduOturumunuTemizle()
+        {
+            HttpContext.Session.Remove(SessionOdemeKodu);
+            HttpContext.Session.Remove(SessionOdemeSiparisID);
+            HttpContext.Session.Remove(SessionOdemeSonGecerlilik);
+            HttpContext.Session.Remove(SessionOdemeDeneme);
         }
 
         // Siparişle ilgili anlaşmazlık oluşturma formunu açar.
         [HttpGet]
-        public IActionResult AnlasmazlikOlustur(int siparisID)
+        public async Task<IActionResult> AnlasmazlikOlustur(int siparisID)
         {
+            if (await MusterininSiparisiAsync(siparisID) == null)
+            {
+                return NotFound();
+            }
+
             ViewBag.SiparisID = siparisID;
             return View();
         }
@@ -222,8 +306,13 @@ namespace Gos_deneme.Controllers
         // Anlaşmazlık formundan gelen bilgileri veritabanına kaydeder.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult AnlasmazlikOlustur(int siparisID, string neden)
+        public async Task<IActionResult> AnlasmazlikOlustur(int siparisID, string neden)
         {
+            if (await MusterininSiparisiAsync(siparisID) == null)
+            {
+                return NotFound();
+            }
+
             var yeniAnlasmazlik = new Anlasmazliklar
             {
                 SiparisID = siparisID,
@@ -240,47 +329,83 @@ namespace Gos_deneme.Controllers
         }
 
         // Müşterinin siparişi onayladığı ve süreci tamamladığı son adımdır.
+        // Para burada satıcıya aktarıldığı için üç şart aranır:
+        //   1) Sipariş oturumdaki müşteriye ait olmalı,
+        //   2) Ödeme yapılmış ve doğrulanmış olmalı (durum: Müşteri Onayı bekleniyor),
+        //   3) Daha önce onaylanmamış olmalı (aynı sipariş iki kez bakiye yazmaz).
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> MusteriOnayla(int siparisId)
         {
-            var siparis = await _context.Siparisler.FirstOrDefaultAsync(s => s.SiparisID == siparisId);
+            var musteriId = AktifMusteriId;
+            var siparis = await _context.Siparisler.AsNoTracking()
+                .FirstOrDefaultAsync(s => s.SiparisID == siparisId && s.MusteriID == musteriId);
             if (siparis == null)
             {
                 return NotFound();
             }
 
-            // Siparişin durum bilgilerini "Tamamlandı" olarak günceller.
-            siparis.MusteriOnay = true;
-            siparis.SiparisDurum = "Tamamlandı";
-            siparis.OdemeDurumu = "Ödeme Tamamlandı";
-
-            // Eğer siparişin bir satıcısı varsa, komisyon hesaplaması yapar.
-            if (siparis.SaticiID.HasValue)
+            if (siparis.MusteriOnay
+                || !DurumEsit(siparis.OdemeDurumu, DurumMusteriOnayiBekleniyor)
+                || !siparis.SaticiID.HasValue
+                || siparis.OdemeTutar is not > 0)
             {
-                var satici = await _context.Kullaniciler.FindAsync(siparis.SaticiID.Value);
-                var admin = await _context.Kullaniciler.FirstOrDefaultAsync(k => k.Rol == "Admin");
-
-                if (satici != null && admin != null && siparis.OdemeTutar.HasValue)
-                {
-                    // Sipariş tutarından %2 admin komisyonu kesilir.
-                    decimal siparisTutari = siparis.OdemeTutar.Value;
-                    decimal adminKomisyonu = siparisTutari * 0.02m;
-                    decimal saticiyaKalan = siparisTutari - adminKomisyonu;
-
-                    // Satıcı ve adminin bakiyelerini günceller.
-                    satici.Bakiye = (satici.Bakiye ?? 0) + saticiyaKalan;
-                    admin.Bakiye = (admin.Bakiye ?? 0) + adminKomisyonu;
-
-                    // Satıcıya siparişin onaylandığına dair bir e-posta gönderir.
-                    if (!string.IsNullOrEmpty(satici.Email))
-                    {
-                        await _emailService.SiparisOnaylandiSaticiyaBildirAsync(satici.Email, siparis.SiparisID.Value);
-                    }
-                }
+                TempData["ErrorMessage"] = "Bu sipariş onaylanamaz: ödemesi tamamlanmamış veya zaten onaylanmış.";
+                return RedirectToAction("Index");
             }
 
-            await _context.SaveChangesAsync();
+            var admin = await _context.Kullaniciler.AsNoTracking().FirstOrDefaultAsync(k => k.Rol == "Admin");
+            if (admin == null)
+            {
+                TempData["ErrorMessage"] = "Sistem yapılandırma hatası: komisyon hesabı bulunamadı.";
+                return RedirectToAction("Index");
+            }
+
+            // Sipariş tutarından %2 admin komisyonu kesilir.
+            decimal siparisTutari = siparis.OdemeTutar!.Value;
+            decimal adminKomisyonu = siparisTutari * 0.02m;
+            decimal saticiyaKalan = siparisTutari - adminKomisyonu;
+            int saticiId = siparis.SaticiID!.Value;
+            int adminId = admin.KullaniciID!.Value;
+
+            await using (var transaction = await _context.Database.BeginTransactionAsync())
+            {
+                // Durum değişikliği koşullu (atomik) yapılır: aynı anda gelen iki istekten
+                // yalnızca biri satırı güncelleyebilir, diğeri 0 satır etkiler ve para aktarılmaz.
+                var etkilenen = await _context.Siparisler
+                    .Where(s => s.SiparisID == siparisId
+                                && s.MusteriID == musteriId
+                                && !s.MusteriOnay
+                                && s.OdemeDurumu == DurumMusteriOnayiBekleniyor)
+                    .ExecuteUpdateAsync(u => u
+                        .SetProperty(s => s.MusteriOnay, true)
+                        .SetProperty(s => s.SiparisDurum, "Tamamlandı")
+                        .SetProperty(s => s.OdemeDurumu, DurumOdemeTamamlandi));
+
+                if (etkilenen != 1)
+                {
+                    await transaction.RollbackAsync();
+                    TempData["ErrorMessage"] = "Bu sipariş zaten onaylanmış.";
+                    return RedirectToAction("Index");
+                }
+
+                // Bakiyeler de veritabanında atomik artırılır (oku-değiştir-yaz yarışı olmaz).
+                await _context.Kullaniciler
+                    .Where(k => k.KullaniciID == saticiId)
+                    .ExecuteUpdateAsync(u => u.SetProperty(k => k.Bakiye, k => (k.Bakiye ?? 0) + saticiyaKalan));
+                await _context.Kullaniciler
+                    .Where(k => k.KullaniciID == adminId)
+                    .ExecuteUpdateAsync(u => u.SetProperty(k => k.Bakiye, k => (k.Bakiye ?? 0) + adminKomisyonu));
+
+                await transaction.CommitAsync();
+            }
+
+            // Satıcıya siparişin onaylandığına dair bir e-posta gönderir (para aktarımı kesinleştikten sonra).
+            var satici = await _context.Kullaniciler.AsNoTracking().FirstOrDefaultAsync(k => k.KullaniciID == saticiId);
+            if (!string.IsNullOrEmpty(satici?.Email))
+            {
+                await _emailService.SiparisOnaylandiSaticiyaBildirAsync(satici.Email, siparisId);
+            }
 
             TempData["SuccessMessage"] = "Siparişiniz başarıyla tamamlanmıştır. Teşekkür ederiz.";
             return RedirectToAction("Index");

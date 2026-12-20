@@ -4,6 +4,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>gos-deneme-5f3c2a9e-7b1d-4e8a-9c6f-2d4b8a1e0c73</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

@@ -61,14 +61,24 @@ Geleneksel e-ticarette yaşanan "ürün gelmedi", "yanlış ürün geldi" veya "
 2.  **Veritabanı Ayarları:**
     * `appsettings.json` dosyasını açın.
     * `ConnectionStrings` altındaki `"DefaultConnection"` değerini kendi SQL Server bilgilerinize göre güncelleyin.
-    * `AppSettings` altındaki `"EncryptionKey"` için 16 byte'lık (128-bit) rastgele bir Base64 string anahtar oluşturun (örn: `openssl rand -base64 12`).
 
-3.  **Veritabanını Oluşturun (Migrations):**
+3.  **Gizli Bilgileri (Secrets) Ayarlayın:**
+    Şifreleme anahtarı ve e-posta şifresi **repoya yazılmaz**. `appsettings.json` içinde bu alanlar bilerek boş bırakılmıştır; uygulama bunlar olmadan açılmaz.
+    * Geliştirme ortamında [User Secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets) kullanın (`Gos_deneme` klasöründe):
+    ```bash
+    dotnet user-secrets set "AppSettings:EncryptionKey" "$(openssl rand -base64 16)"
+    dotnet user-secrets set "Email:FromAddress" "gonderici@gmail.com"
+    dotnet user-secrets set "Email:AppPassword" "gmail-uygulama-sifresi"
+    ```
+    * Sunucuda aynı değerleri ortam değişkeni olarak verin: `AppSettings__EncryptionKey`, `Email__FromAddress`, `Email__AppPassword`.
+    * `EncryptionKey` 16 byte (AES-128) olmalıdır. Anahtar değişirse daha önce şifrelenmiş kart verileri çözülemez.
+
+4.  **Veritabanını Oluşturun (Migrations):**
     * Paket Yöneticisi Konsolu'nu (Package Manager Console) açın.
     * Veritabanı geçişlerini uygulamak için aşağıdaki komutu çalıştırın:
     ```bash
     Update-Database
     ```
 
-4.  **Uygulamayı Çalıştırın:**
+5.  **Uygulamayı Çalıştırın:**
     * Visual Studio üzerinden projeyi başlatın (F5 veya Ctrl+F5).
