@@ -94,6 +94,35 @@ namespace Gos_deneme.Controllers
                 return NotFound();
             }
 
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            // Hesap bilgisi değiştirmek için mevcut şifre zorunludur. Böylece açık unutulmuş
+            // bir oturumdan e-posta/şifre değiştirilip hesap ele geçirilemez.
+            var hasher = new PasswordHasher<Kullaniciler>();
+            if (string.IsNullOrEmpty(model.CurrentPassword)
+                || hasher.VerifyHashedPassword(kullanici, kullanici.Password!, model.CurrentPassword) == PasswordVerificationResult.Failed)
+            {
+                ModelState.AddModelError(nameof(model.CurrentPassword), "Mevcut şifreniz hatalı.");
+                return View(model);
+            }
+
+            // E-posta giriş ve şifre sıfırlamada kimlik olarak kullanıldığı için tekil olmalıdır.
+            if (!string.Equals(kullanici.Email, model.Email, StringComparison.OrdinalIgnoreCase)
+                && _context.Kullaniciler.Any(k => k.Email == model.Email && k.KullaniciID != kullanici.KullaniciID))
+            {
+                ModelState.AddModelError(nameof(model.Email), "Bu e-posta adresi kullanılamaz.");
+                return View(model);
+            }
+
+            if (!string.IsNullOrWhiteSpace(model.NewPassword) && model.NewPassword.Length < 6)
+            {
+                ModelState.AddModelError(nameof(model.NewPassword), "Yeni şifre en az 6 karakter olmalıdır.");
+                return View(model);
+            }
+
             // Modelden gelen yeni bilgilerle mevcut kullanıcının bilgilerini günceller.
             kullanici.Ad = model.Ad;
             kullanici.Soyad = model.Soyad;
@@ -102,10 +131,7 @@ namespace Gos_deneme.Controllers
             // Eğer "Yeni Şifre" alanı doluysa, şifre de güncellenir.
             if (!string.IsNullOrWhiteSpace(model.NewPassword))
             {
-                // Yeni bir şifre hash'leme aracı oluşturulur.
-                var passwordHasher = new PasswordHasher<Kullaniciler>();
-                // Yeni şifre hash'lenerek kullanıcının şifre alanına atanır.
-                kullanici.Password = passwordHasher.HashPassword(kullanici, model.NewPassword);
+                kullanici.Password = hasher.HashPassword(kullanici, model.NewPassword);
             }
 
             // Yapılan tüm değişiklikleri veritabanına kaydeder.

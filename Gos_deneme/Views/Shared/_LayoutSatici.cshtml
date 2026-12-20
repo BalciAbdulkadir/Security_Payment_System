@@ -159,7 +159,9 @@
                             <a class="nav-link btn btn-outline-primary mx-1" href="@Url.Action("BilgiGuncelleme", "Home")">Bilgilerimi Güncelle</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link btn btn-outline-danger" href="@Url.Action("CikisYap", "Auth")">Çıkış Yap</a>
+                            <form asp-action="CikisYap" asp-controller="Auth" method="post" class="d-inline">
+                                <button type="submit" class="nav-link btn btn-outline-danger">Çıkış Yap</button>
+                            </form>
                         </li>
                     }
                     else

@@ -47,49 +47,54 @@ namespace Gos_deneme.Controllers
 
         // Kullanıcının giriş bilgilerini doğrular ve oturum başlatır.
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public IActionResult GirisYap(string email, string sifre)
         {
             // Veritabanında e-posta adresine göre kullanıcıyı bulur.
             var kullanici = _context.Kullaniciler.FirstOrDefault(k => k.Email == email);
 
-            if (kullanici == null)
+            // Kullanıcı yoksa da bir hash doğrulaması yapılır. Böylece "e-posta kayıtlı mı?"
+            // sorusu ne mesajdan ne de cevap süresinden anlaşılabilir.
+            var sonuc = _passwordHasher.VerifyHashedPassword(
+                new ApplicationUser(), kullanici?.Password ?? SahteHash, sifre ?? string.Empty);
+
+            if (kullanici == null || sonuc == PasswordVerificationResult.Failed)
             {
-                ViewBag.Mesaj = "Bu e-posta adresine kayıtlı bir kullanıcı bulunamadı.";
+                ViewBag.Mesaj = "E-posta veya şifre hatalı.";
                 return View();
             }
 
-            // Arayüzün istediği şekilde boş bir ApplicationUser nesnesi oluşturulur.
-            var userObj = new ApplicationUser();
-            // Kullanıcının girdiği şifre ile veritabanındaki hash'lenmiş şifre karşılaştırılır.
-            var sonuc = _passwordHasher.VerifyHashedPassword(userObj, kullanici.Password, sifre);
-
-            if (sonuc == PasswordVerificationResult.Success)
+            // Hash eski bir formattaysa, kullanıcı giriş yaptığı anda güncel formata yükseltilir.
+            if (sonuc == PasswordVerificationResult.SuccessRehashNeeded)
             {
-                // Şifre doğruysa, oturum (session) bilgilerini ayarlar.
-                HttpContext.Session.SetString("Rol", kullanici.Rol);
-                HttpContext.Session.SetString("KullaniciID", kullanici.KullaniciID.ToString());
-
-                // Kullanıcı bir satıcı ise, SaticiID'sini de oturuma ekler.
-                if (kullanici.Rol == "Satici")
-                {
-                    HttpContext.Session.SetString("SaticiID", kullanici.KullaniciID.ToString());
-                }
-
-                // Kullanıcının rolüne göre ilgili panele yönlendirir.
-                return kullanici.Rol switch
-                {
-                    "Admin" => RedirectToAction("Index", "Admin"),
-                    "Satici" => RedirectToAction("Index", "Satici"),
-                    "Musteri" => RedirectToAction("Index", "Musteri"),
-                    _ => RedirectToAction("GirisYap") // Tanımsız bir rol varsa giriş sayfasına geri döner.
-                };
+                kullanici.Password = _passwordHasher.HashPassword(new ApplicationUser(), sifre!);
+                _context.SaveChanges();
             }
-            else
+
+            // Girişten önce oturumda kalan her şey (yarım kalmış sıfırlama vb.) temizlenir.
+            HttpContext.Session.Clear();
+            HttpContext.Session.SetString("Rol", kullanici.Rol ?? string.Empty);
+            HttpContext.Session.SetString("KullaniciID", kullanici.KullaniciID.ToString()!);
+
+            // Kullanıcı bir satıcı ise, SaticiID'sini de oturuma ekler.
+            if (kullanici.Rol == "Satici")
             {
-                ViewBag.Mesaj = "Girdiğiniz şifre hatalı.";
-                return View();
+                HttpContext.Session.SetString("SaticiID", kullanici.KullaniciID.ToString()!);
             }
+
+            // Kullanıcının rolüne göre ilgili panele yönlendirir.
+            return kullanici.Rol switch
+            {
+                "Admin" => RedirectToAction("Index", "Admin"),
+                "Satici" => RedirectToAction("Index", "Satici"),
+                "Musteri" => RedirectToAction("Index", "Musteri"),
+                _ => RedirectToAction("GirisYap") // Tanımsız bir rol varsa giriş sayfasına geri döner.
+            };
         }
+
+        // Var olmayan kullanıcılar için zamanlama eşitlemede kullanılan sabit hash (gerçek bir şifreye ait değil).
+        private static readonly string SahteHash =
+            new PasswordHasher<ApplicationUser>().HashPassword(new ApplicationUser(), Guid.NewGuid().ToString());
 
         // Yeni kullanıcı kayıt sayfasını görüntüler.
         public IActionResult KayitOl() => View();
@@ -158,6 +163,9 @@ namespace Gos_deneme.Controllers
         }
 
         // Kullanıcının oturumunu sonlandırır ve giriş sayfasına yönlendirir.
+        // POST + CSRF token: başka bir sitedeki <img src="/Auth/CikisYap"> kullanıcıyı çıkış yaptıramaz.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public IActionResult CikisYap()
         {
             HttpContext.Session.Clear();
@@ -174,10 +182,26 @@ namespace Gos_deneme.Controllers
         public async Task<IActionResult> SifremiUnuttum(string email)
         {
             var kullanici = _context.Kullaniciler.FirstOrDefault(k => k.Email == email);
-            if (kullanici != null)
+
+            // Önceki yarım kalmış sıfırlama denemesine ait her şey temizlenir.
+            SifirlamaOturumunuTemizle();
+
+            // E-posta kayıtlı olsun olmasın kullanıcı aynı cevabı ve aynı akışı görür;
+            // böylece bu sayfa "hangi e-postalar kayıtlı?" sorusuna cevap vermez.
+            // Kayıtlı değilse, eşleşmeyen bir kod ve boş e-posta yazılır: kod tutsa bile
+            // YeniSifre adımında güncellenecek kullanıcı bulunmaz.
+            if (kullanici == null)
             {
-                // Önceki yarım kalmış sıfırlama denemesine ait her şey temizlenir.
-                SifirlamaOturumunuTemizle();
+                HttpContext.Session.SetString(SessionSifirlamaKodu, Guid.NewGuid().ToString("N"));
+                HttpContext.Session.SetString(SessionSifirlamaEmail, string.Empty);
+                HttpContext.Session.SetString(SessionSifirlamaSonGecerlilik,
+                    DateTime.UtcNow.Add(SifirlamaKoduOmru).Ticks.ToString());
+                HttpContext.Session.SetInt32(SessionSifirlamaDeneme, 0);
+                TempData["SuccessMessage"] = "E-posta adresi kayıtlıysa doğrulama kodu gönderildi.";
+                return RedirectToAction("KoduDogrula");
+            }
+
+            {
 
                 // 6 haneli kod, tahmin edilebilir System.Random yerine kriptografik üreteçle oluşturulur.
                 var dogrulamaKodu = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
@@ -190,13 +214,8 @@ namespace Gos_deneme.Controllers
 
                 await _emailService.SifreSifirlamaMailiGonder(kullanici.Email!, dogrulamaKodu);
 
-                TempData["SuccessMessage"] = "Doğrulama kodu e-posta adresinize gönderildi.";
+                TempData["SuccessMessage"] = "E-posta adresi kayıtlıysa doğrulama kodu gönderildi.";
                 return RedirectToAction("KoduDogrula");
-            }
-            else
-            {
-                ViewBag.Hata = "Bu e-posta adresine ait kullanıcı bulunamadı.";
-                return View();
             }
         }
 
@@ -264,7 +283,9 @@ namespace Gos_deneme.Controllers
             }
 
             string? email = HttpContext.Session.GetString(SessionSifirlamaEmail);
-            var kullanici = _context.Kullaniciler.FirstOrDefault(k => k.Email == email);
+            var kullanici = string.IsNullOrEmpty(email)
+                ? null
+                : _context.Kullaniciler.FirstOrDefault(k => k.Email == email);
 
             if (kullanici != null)
             {
