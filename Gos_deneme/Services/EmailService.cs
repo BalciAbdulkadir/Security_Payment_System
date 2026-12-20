@@ -1,6 +1,7 @@
 ﻿using System.Net;
 using System.Net.Mail;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Configuration;
 
 namespace Gos_deneme.Services
 {
@@ -8,8 +9,19 @@ namespace Gos_deneme.Services
     public class EmailService
     {
         
-        private readonly string _fromAddress = "odemesistemi61@gmail.com";
-        private readonly string _appPassword = "mvlpxghifmogriws"; // Bu, Google'ın "Uygulama Şifresi"dir.
+        // Gönderici adres ve Gmail uygulama şifresi koda gömülmez; yapılandırmadan okunur.
+        // Geliştirmede: dotnet user-secrets set "Email:FromAddress" "..." ve "Email:AppPassword" "..."
+        // Sunucuda: Email__FromAddress / Email__AppPassword ortam değişkenleri.
+        private readonly string _fromAddress;
+        private readonly string _appPassword;
+
+        public EmailService(IConfiguration configuration)
+        {
+            _fromAddress = configuration["Email:FromAddress"]
+                ?? throw new InvalidOperationException("Email:FromAddress yapılandırılmamış.");
+            _appPassword = configuration["Email:AppPassword"]
+                ?? throw new InvalidOperationException("Email:AppPassword yapılandırılmamış.");
+        }
 
         // E-posta gönderen ana ve genel metot. Diğer tüm metotlar bu metodu kullanır.
         public async Task SendEmailAsync(string toEmail, string subject, string body)

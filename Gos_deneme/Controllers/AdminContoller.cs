@@ -1,10 +1,13 @@
 ﻿using Gos_deneme.Data;
+using Gos_deneme.Filters;
 using Gos_deneme.Models;
 using Microsoft.AspNetCore.Mvc;
 using Gos_deneme.Services;
 using System.Linq;
 
 // Admin paneliyle ilgili tüm işlemleri yöneten ana controller.
+// Bu controller'daki her action yalnızca "Admin" rolüyle giriş yapmış kullanıcıya açıktır.
+[RolGerekli("Admin")]
 public class AdminController : Controller
 {
     // Veritabanı bağlantısı için context nesnesi.

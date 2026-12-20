@@ -1,8 +1,10 @@
 ﻿using Gos_deneme.Data;
+using Gos_deneme.Filters;
 using Gos_deneme.Models;
 using Gos_deneme.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -10,6 +12,8 @@ using System.Threading.Tasks;
 namespace Gos_deneme.Controllers
 {
     // Satıcının panelinde yapabileceği tüm işlemleri (bakiye, sipariş yönetimi vb.) yönetir.
+    // Bu controller'daki her action yalnızca "Satici" rolüyle giriş yapmış kullanıcıya açıktır.
+    [RolGerekli("Satici")]
     public class SaticiController : Controller
     {
         private readonly MyDbContext _context;
@@ -55,8 +59,18 @@ namespace Gos_deneme.Controllers
 
         // Formdan gelen bilgilerle yeni bir sipariş oluşturur ve müşteriye e-posta gönderir.
         [HttpPost]
-        public async Task<IActionResult> SiparisOlustur(Siparisler siparis)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SiparisOlustur(
+            // Sadece formdaki alanlar bağlanır. MusteriOnay, MusteriID, OdemeDurumu gibi
+            // alanlar istekle gönderilse bile modele yazılmaz (mass assignment koruması).
+            [Bind("UrunAdi,OdemeTutar,Email,SiparisTarih")] Siparisler siparis)
         {
+            if (siparis.OdemeTutar is not > 0)
+            {
+                TempData["ErrorMessage"] = "Ödeme tutarı sıfırdan büyük olmalıdır.";
+                return RedirectToAction("SiparisOlustur");
+            }
+
             // Siparişi oluşturan satıcının ID'sini oturumdan alır.
             var saticiId = int.Parse(HttpContext.Session.GetString("SaticiID"));
 
@@ -64,7 +78,9 @@ namespace Gos_deneme.Controllers
             siparis.SaticiID = saticiId;
             siparis.SiparisTarih = DateTime.Now;
             siparis.SiparisDurum = "Hazırlanıyor";
-            siparis.OdemeDurumu = "Ödeme bekleniyor";
+            siparis.OdemeDurumu = MusteriController.DurumOdemeBekleniyor;
+            siparis.MusteriID = null;
+            siparis.MusteriOnay = false;
 
             _context.Siparisler.Add(siparis);
             // Değişiklikleri kaydeder. Bu noktada veritabanı siparişe otomatik bir ID atar.
@@ -103,7 +119,9 @@ namespace Gos_deneme.Controllers
         [HttpGet]
         public IActionResult DurumGuncelle(int id)
         {
-            var siparis = _context.Siparisler.FirstOrDefault(s => s.SiparisID == id);
+            int saticiId = int.Parse(HttpContext.Session.GetString("KullaniciID")!);
+            // Satıcı yalnızca kendi siparişini görebilir/güncelleyebilir.
+            var siparis = _context.Siparisler.FirstOrDefault(s => s.SiparisID == id && s.SaticiID == saticiId);
             if (siparis == null)
             {
                 return NotFound();
@@ -114,9 +132,11 @@ namespace Gos_deneme.Controllers
 
         // Formdan gelen yeni durum bilgisini siparişe işler ve müşteriye e-posta gönderir.
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> DurumGuncelle(int SiparisID, string SiparisDurum)
         {
-            var siparis = _context.Siparisler.FirstOrDefault(s => s.SiparisID == SiparisID);
+            int saticiId = int.Parse(HttpContext.Session.GetString("KullaniciID")!);
+            var siparis = _context.Siparisler.FirstOrDefault(s => s.SiparisID == SiparisID && s.SaticiID == saticiId);
             if (siparis != null)
             {
                 // Siparişin durumunu günceller ve veritabanına kaydeder.
@@ -146,21 +166,28 @@ namespace Gos_deneme.Controllers
         // Formdan gelen para çekme talebini işler.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult ParaCek(decimal miktar)
+        public async Task<IActionResult> ParaCek(decimal miktar)
         {
-            int saticiId = int.Parse(HttpContext.Session.GetString("KullaniciID"));
-            var satici = _context.Kullaniciler.FirstOrDefault(k => k.KullaniciID == saticiId && k.Rol == "Satici");
+            // Negatif veya sıfır tutar reddedilir; aksi halde "-5000 çek" bakiyeyi artırırdı.
+            if (miktar <= 0)
+            {
+                ViewBag.Hata = "Çekilecek tutar sıfırdan büyük olmalıdır.";
+                return View();
+            }
 
-            // Satıcının bakiyesinin çekilmek istenen miktardan az olup olmadığını kontrol eder.
-            if (satici == null || satici.Bakiye == null || satici.Bakiye < miktar)
+            int saticiId = int.Parse(HttpContext.Session.GetString("KullaniciID")!);
+
+            // Bakiye kontrolü ve düşümü tek bir koşullu UPDATE ile yapılır. Böylece aynı anda
+            // gönderilen iki çekim isteği bakiyeyi eksiye düşüremez.
+            var etkilenen = await _context.Kullaniciler
+                .Where(k => k.KullaniciID == saticiId && k.Rol == "Satici" && k.Bakiye != null && k.Bakiye >= miktar)
+                .ExecuteUpdateAsync(u => u.SetProperty(k => k.Bakiye, k => k.Bakiye - miktar));
+
+            if (etkilenen != 1)
             {
                 ViewBag.Hata = "Yetersiz bakiye!";
                 return View();
             }
-
-            // Miktarı satıcının bakiyesinden düşer ve veritabanını günceller.
-            satici.Bakiye -= miktar;
-            _context.SaveChanges();
 
             TempData["SuccessMessage"] = $"{miktar:C} başarıyla çekildi."; // Formatı para birimi olarak ayarlar.
             return RedirectToAction("Index");
