@@ -14,6 +14,8 @@
 
 
 
+@await Html.PartialAsync("_BildirimPanel")
+
 <div class="container mt-5">
 
     <h3 class="text-center mb-4">🛠 Anlaşmazlık Yönetimi</h3>
@@ -70,45 +72,33 @@
 
                         <td>@a.AnlasmazlikNedeni</td>
 
-                        <td>
+                        <td>
+                            @if (a.AnlasmazlikDurumu == "Beklemede")
+                            {
+                                <span class="badge bg-warning text-dark">Beklemede (ödeme donduruldu)</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success">@a.AnlasmazlikDurumu</span>
+                            }
+                        </td>
 
-                            @if (a.AnlasmazlikDurumu == "Beklemede")
-
-                            {
-
-                                <span class="badge bg-warning text-dark">Beklemede</span>
-
-                            }
-
-                            else
-
-                            {
-
-                                <span class="badge bg-success">Çözüldü</span>
-
-                            }
-
-                        </td>
-
-                        <td>
-
-                            @if (a.AnlasmazlikDurumu == "Beklemede")
-
-                            {
-
-                                <a href="/Admin/AnlasmazlikCoz/@a.AnlasmazlikID" class="btn btn-success btn-sm">✔ Çözüldü Olarak İşaretle</a>
-
-                            }
-
-                            else
-
-                            {
-
-                                <span class="text-muted">✅</span>
-
-                            }
-
-                        </td>
+                        <td>
+                            @if (a.AnlasmazlikDurumu == "Beklemede")
+                            {
+                                <form asp-action="AnlasmazlikSonuclandir" method="post" class="d-inline">
+                                    <input type="hidden" name="id" value="@a.AnlasmazlikID" />
+                                    <button type="submit" name="karar" value="Saticiya" class="btn btn-success btn-sm"
+                                            onclick="return confirm('Ödeme satıcıya aktarılsın mı?');">Satıcıya Aktar</button>
+                                    <button type="submit" name="karar" value="Iade" class="btn btn-warning btn-sm"
+                                            onclick="return confirm('Ödeme müşteriye iade edilsin mi?');">Müşteriye İade Et</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <span class="text-muted">✅</span>
+                            }
+                        </td>
 
                     </tr>
 

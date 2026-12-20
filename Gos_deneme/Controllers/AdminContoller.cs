@@ -14,12 +14,15 @@ public class AdminController : Controller
     private readonly MyDbContext _context;
     // PDF oluşturma servisi.
     private readonly PdfService _pdfService;
+    // Anlaşmazlık kararında para aktarımı / iadesi.
+    private readonly EscrowService _escrowService;
 
     // Gerekli servisleri dependency injection ile constructor'da alır.
-    public AdminController(MyDbContext context, PdfService pdfService)
+    public AdminController(MyDbContext context, PdfService pdfService, EscrowService escrowService)
     {
         _context = context;
         _pdfService = pdfService;
+        _escrowService = escrowService;
     }
 
     // Admin panelinin ana sayfasını (dashboard) oluşturur.
@@ -100,21 +103,47 @@ public class AdminController : Controller
         return View(liste);
     }
 
-    // Belirli bir anlaşmazlığın durumunu "Çözüldü" olarak günceller.
-    public IActionResult AnlasmazlikCoz(int id)
+    // Bekleyen bir anlaşmazlığı sonuçlandırır. Karar:
+    //   "Saticiya" → donmuş para (komisyon düşülerek) satıcıya aktarılır,
+    //   "Iade"     → para müşteriye iade edilir, satıcıya hiçbir şey geçmez.
+    // Durum değiştiren bir işlem olduğu için yalnızca POST + CSRF token ile çalışır.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AnlasmazlikSonuclandir(int id, string karar)
     {
-        // İlgili ID'ye sahip anlaşmazlık kaydını bulur.
         var kayit = _context.Anlasmazliklar.FirstOrDefault(a => a.AnlasmazlikID == id);
-        if (kayit != null)
+        if (kayit == null || kayit.AnlasmazlikDurumu != "Beklemede")
         {
-            // Durumu günceller ve veritabanına kaydeder.
-            kayit.AnlasmazlikDurumu = "Çözüldü";
-            _context.SaveChanges();
-            // Kullanıcıya başarılı olduğuna dair bir mesaj gösterir.
-            TempData["SuccessMessage"] = $"Anlaşmazlık #{id} çözüldü olarak işaretlendi.";
+            TempData["ErrorMessage"] = $"Anlaşmazlık #{id} bulunamadı veya zaten sonuçlandırılmış.";
+            return RedirectToAction("Anlasmazliklar");
         }
 
-        // Kullanıcıyı tekrar anlaşmazlıklar listesine yönlendirir.
+        bool basarili;
+        string yeniDurum;
+        switch (karar)
+        {
+            case "Saticiya":
+                basarili = await _escrowService.ParayiSaticiyaAktarAsync(kayit.SiparisID, OdemeDurumlari.Anlasmazlikta, musteriOnayi: false);
+                yeniDurum = "Çözüldü - Satıcıya aktarıldı";
+                break;
+            case "Iade":
+                basarili = await _escrowService.IadeEtAsync(kayit.SiparisID);
+                yeniDurum = "Çözüldü - Müşteriye iade edildi";
+                break;
+            default:
+                return BadRequest();
+        }
+
+        if (!basarili)
+        {
+            TempData["ErrorMessage"] = $"Sipariş #{kayit.SiparisID} anlaşmazlık durumunda değil; para işlemi yapılmadı.";
+            return RedirectToAction("Anlasmazliklar");
+        }
+
+        kayit.AnlasmazlikDurumu = yeniDurum;
+        _context.SaveChanges();
+
+        TempData["SuccessMessage"] = $"Anlaşmazlık #{id}: {yeniDurum}.";
         return RedirectToAction("Anlasmazliklar");
     }
 
