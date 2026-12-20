@@ -1,4 +1,4 @@
-using Gos_deneme.Data;
+ï»¿using Gos_deneme.Data;
 using Gos_deneme.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -8,63 +8,63 @@ using System.Linq;
 
 namespace Gos_deneme.Controllers
 {
-    // Ana sayfa, gizlilik sayfası ve hata yönetimi gibi genel işlemleri yönetir.
+    // Ana sayfa, gizlilik sayfasÄ± ve hata yÃ¶netimi gibi genel iÅŸlemleri yÃ¶netir.
     public class HomeController : Controller
     {
         private readonly ILogger<HomeController> _logger;
         private readonly MyDbContext _context;
 
-        // Gerekli servisleri (logger ve veritabanı) dependency injection ile alır.
+        // Gerekli servisleri (logger ve veritabanÄ±) dependency injection ile alÄ±r.
         public HomeController(ILogger<HomeController> logger, MyDbContext context)
         {
             _logger = logger;
             _context = context;
         }
 
-        // Projenin ana sayfasını (Index) döndürür.
+        // Projenin ana sayfasÄ±nÄ± (Index) dÃ¶ndÃ¼rÃ¼r.
         public IActionResult Index()
         {
             return View();
         }
 
-        // Gizlilik politikası sayfasını (Privacy) döndürür.
+        // Gizlilik politikasÄ± sayfasÄ±nÄ± (Privacy) dÃ¶ndÃ¼rÃ¼r.
         public IActionResult Privacy()
         {
             return View();
         }
 
-        // Hata durumlarında gösterilecek olan sayfayı yönetir.
-        // Cache'leme yapmaz, her seferinde yeniden yüklenir.
+        // Hata durumlarÄ±nda gÃ¶sterilecek olan sayfayÄ± yÃ¶netir.
+        // Cache'leme yapmaz, her seferinde yeniden yÃ¼klenir.
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
         {
-            // Hata detaylarını içeren bir model oluşturur ve View'e gönderir.
+            // Hata detaylarÄ±nÄ± iÃ§eren bir model oluÅŸturur ve View'e gÃ¶nderir.
             return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
         }
 
-        // ---- Kullanıcı Bilgi Güncelleme İşlemleri ----
+        // ---- KullanÄ±cÄ± Bilgi GÃ¼ncelleme Ä°ÅŸlemleri ----
 
-        // Kullanıcının kendi bilgilerini güncelleyeceği formu açar.
+        // KullanÄ±cÄ±nÄ±n kendi bilgilerini gÃ¼ncelleyeceÄŸi formu aÃ§ar.
         [HttpGet]
         public IActionResult BilgiGuncelleme()
         {
-            // Oturum (session) üzerinden giriş yapmış kullanıcının ID'sini alır.
+            // Oturum (session) Ã¼zerinden giriÅŸ yapmÄ±ÅŸ kullanÄ±cÄ±nÄ±n ID'sini alÄ±r.
             var kullaniciID = HttpContext.Session.GetString("KullaniciID");
             if (string.IsNullOrEmpty(kullaniciID))
             {
-                // Eğer kullanıcı ID'si yoksa (giriş yapılmamışsa), giriş sayfasına yönlendirir.
+                // EÄŸer kullanÄ±cÄ± ID'si yoksa (giriÅŸ yapÄ±lmamÄ±ÅŸsa), giriÅŸ sayfasÄ±na yÃ¶nlendirir.
                 return RedirectToAction("GirisYap", "Auth");
             }
 
-            // Veritabanından ilgili kullanıcıyı bulur.
+            // VeritabanÄ±ndan ilgili kullanÄ±cÄ±yÄ± bulur.
             var kullanici = _context.Kullaniciler.FirstOrDefault(k => k.KullaniciID.ToString() == kullaniciID);
             if (kullanici == null)
             {
-                // Kullanıcı bulunamazsa "Not Found" hatası döndürür.
+                // KullanÄ±cÄ± bulunamazsa "Not Found" hatasÄ± dÃ¶ndÃ¼rÃ¼r.
                 return NotFound();
             }
 
-            // Mevcut kullanıcı bilgilerini, formda gösterilecek olan modele aktarır.
+            // Mevcut kullanÄ±cÄ± bilgilerini, formda gÃ¶sterilecek olan modele aktarÄ±r.
             var model = new BilgiGuncelleme
             {
                 Ad = kullanici.Ad,
@@ -75,46 +75,46 @@ namespace Gos_deneme.Controllers
             return View(model);
         }
 
-        // Kullanıcının form üzerinden gönderdiği yeni bilgileri kaydeder.
+        // KullanÄ±cÄ±nÄ±n form Ã¼zerinden gÃ¶nderdiÄŸi yeni bilgileri kaydeder.
         [HttpPost]
-        [ValidateAntiForgeryToken] // CSRF ataklarına karşı koruma sağlar.
+        [ValidateAntiForgeryToken] // CSRF ataklarÄ±na karÅŸÄ± koruma saÄŸlar.
         public IActionResult BilgiGuncelleme(BilgiGuncelleme model)
         {
-            // Oturum kontrolü tekrar yapılır.
+            // Oturum kontrolÃ¼ tekrar yapÄ±lÄ±r.
             var kullaniciID = HttpContext.Session.GetString("KullaniciID");
             if (string.IsNullOrEmpty(kullaniciID))
             {
                 return RedirectToAction("GirisYap", "Auth");
             }
 
-            // Güncellenecek olan kullanıcıyı veritabanından bulur.
+            // GÃ¼ncellenecek olan kullanÄ±cÄ±yÄ± veritabanÄ±ndan bulur.
             var kullanici = _context.Kullaniciler.FirstOrDefault(k => k.KullaniciID.ToString() == kullaniciID);
             if (kullanici == null)
             {
                 return NotFound();
             }
 
-            // Modelden gelen yeni bilgilerle mevcut kullanıcının bilgilerini günceller.
+            // Modelden gelen yeni bilgilerle mevcut kullanÄ±cÄ±nÄ±n bilgilerini gÃ¼nceller.
             kullanici.Ad = model.Ad;
             kullanici.Soyad = model.Soyad;
             kullanici.Email = model.Email;
 
-            // Eğer "Yeni Şifre" alanı doluysa, şifre de güncellenir.
+            // EÄŸer "Yeni Åifre" alanÄ± doluysa, ÅŸifre de gÃ¼ncellenir.
             if (!string.IsNullOrWhiteSpace(model.NewPassword))
             {
-                // Yeni bir şifre hash'leme aracı oluşturulur.
+                // Yeni bir ÅŸifre hash'leme aracÄ± oluÅŸturulur.
                 var passwordHasher = new PasswordHasher<Kullaniciler>();
-                // Yeni şifre hash'lenerek kullanıcının şifre alanına atanır.
+                // Yeni ÅŸifre hash'lenerek kullanÄ±cÄ±nÄ±n ÅŸifre alanÄ±na atanÄ±r.
                 kullanici.Password = passwordHasher.HashPassword(kullanici, model.NewPassword);
             }
 
-            // Yapılan tüm değişiklikleri veritabanına kaydeder.
+            // YapÄ±lan tÃ¼m deÄŸiÅŸiklikleri veritabanÄ±na kaydeder.
             _context.SaveChanges();
 
-            // Kullanıcıya işlemin başarılı olduğuna dair bir mesaj gönderir.
-            ViewBag.Mesaj = "Bilgileriniz başarıyla güncellendi.";
+            // KullanÄ±cÄ±ya iÅŸlemin baÅŸarÄ±lÄ± olduÄŸuna dair bir mesaj gÃ¶nderir.
+            ViewBag.Mesaj = "Bilgileriniz baÅŸarÄ±yla gÃ¼ncellendi.";
 
-            // Güncellenmiş bilgileri formda tekrar göstermek için modeli View'e geri gönderir.
+            // GÃ¼ncellenmiÅŸ bilgileri formda tekrar gÃ¶stermek iÃ§in modeli View'e geri gÃ¶nderir.
             return View(model);
         }
     }
