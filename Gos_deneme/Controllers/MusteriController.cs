@@ -183,12 +183,21 @@ namespace Gos_deneme.Controllers
         [ValidateAntiForgeryToken]
         // CVV parametresi bilerek alınmıyor: form gönderse bile sunucuya bağlanmaz, hiçbir yere yazılmaz.
         [EnableRateLimiting(HizSiniri.Hassas)]
-        public async Task<IActionResult> OdemeYap(int siparisID, string kartNo, string sonKullanmaTarih)
+        public async Task<IActionResult> OdemeYap(int siparisID, string kartNo, string sonKullanmaAy, string sonKullanmaTarih)
         {
-            var kartRakamlari = new string((kartNo ?? "").Where(char.IsDigit).ToArray());
-            if (kartRakamlari.Length < 12 || kartRakamlari.Length > 19)
+            var kartRakamlari = KartDogrulama.SadeceRakamlar(kartNo);
+            if (!KartDogrulama.KartNoGecerli(kartRakamlari))
             {
                 TempData["ErrorMessage"] = "Kart numarası geçersiz.";
+                return RedirectToAction("OdemeYap", new { id = siparisID });
+            }
+
+            // Eskiden sadece yıl kaydediliyordu, ay hiç okunmuyordu. Artık ikisi birlikte
+            // doğrulanıyor ve süresi geçmiş kart reddediliyor.
+            var skt = KartDogrulama.SonKullanmaTarihiDogrula(sonKullanmaAy, sonKullanmaTarih, DateTime.Today);
+            if (skt == null)
+            {
+                TempData["ErrorMessage"] = "Son kullanma tarihi geçersiz veya kartın süresi dolmuş.";
                 return RedirectToAction("OdemeYap", new { id = siparisID });
             }
 
@@ -218,8 +227,8 @@ namespace Gos_deneme.Controllers
                 OdemeTutar = siparis.OdemeTutar ?? 0,
                 // Gerçek bir ödeme sağlayıcısı olmadığı için tam kart numarasına ihtiyaç yok:
                 // sadece maskelenmiş hali (son 4 hane) saklanır.
-                KartNo = KartNoMaskele(kartRakamlari),
-                SonKullanmaTarihi = _sifrelemeHelper.Encrypt(sonKullanmaTarih),
+                KartNo = KartDogrulama.Maskele(kartRakamlari),
+                SonKullanmaTarihi = _sifrelemeHelper.Encrypt(skt),
                 // CVV, PCI DSS gereği (yetkilendirmeden sonra, şifreli dahil) hiçbir koşulda saklanmaz.
                 CVV = null
             };
@@ -302,9 +311,6 @@ namespace Gos_deneme.Controllers
             TempData["SuccessMessage"] = "Ödeme başarılı şekilde tamamlandı.";
             return RedirectToAction("Index");
         }
-
-        private static string KartNoMaskele(string rakamlar) =>
-            "**** **** **** " + rakamlar[^4..];
 
         private void OdemeKoduOturumunuTemizle()
         {
