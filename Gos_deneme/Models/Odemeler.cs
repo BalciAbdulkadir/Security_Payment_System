@@ -4,8 +4,8 @@ namespace Gos_deneme.Models
 {
     public class Odemeler
     {
+        // Anahtar aynı zamanda Siparisler'e yabancı anahtardır: sipariş başına tek ödeme (bire-bir).
         [Key]
-       // public int OdemeID { get; set; }
         public int SiparisID { get; set; }
         public DateTime OdemeGun { get; set; }
         public decimal OdemeTutar { get; set; }
@@ -14,6 +14,6 @@ namespace Gos_deneme.Models
         public string? SonKullanmaTarihi { get; set; }
         // Artık yazılmıyor (PCI DSS). Kolon, eski kayıtlar/şema uyumu için duruyor; ileride migration ile kaldırılmalı.
         public string? CVV { get; set; }
-        public Siparisler Siparisler { get; set; }
+        public Siparisler? Siparisler { get; set; }
     }
 }

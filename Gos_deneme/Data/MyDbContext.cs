@@ -32,24 +32,47 @@ namespace Gos_deneme.Data
 
             // Anlasmazliklar ve Siparisler arasında bir-çok ilişki kurar.
             // Bir Sipariş'in birden çok Anlaşmazlığı olabilir.
+            // Finansal kayıtlar: sipariş silinirse anlaşmazlık geçmişi sessizce silinmesin.
             modelBuilder.Entity<Anlasmazliklar>()
                 .HasOne(d => d.Siparisler)
                 .WithMany(o => o.Anlasmazliklar)
-                .HasForeignKey(d => d.SiparisID);
+                .HasForeignKey(d => d.SiparisID)
+                .OnDelete(DeleteBehavior.Restrict);
 
             // --- Odemeler Tablosu Ayarları ---
-            // Odemeler ve Siparisler arasında bir-çok ilişki kurar.
-            // Bir Sipariş'in birden çok Ödemesi olabilir.
+            // Odemeler ve Siparisler arasında bire-bir ilişki kurar.
+            // Odemeler'in anahtarı SiparisID olduğu için bir siparişin en fazla bir ödemesi olabilir
+            // (eskiden bire-çok tanımlıydı; bu, anahtarla çelişiyordu).
+            // Ödeme kaydı finansal kayıttır: sipariş silinirse ödeme kaydı sessizce silinmesin.
             modelBuilder.Entity<Odemeler>()
                 .HasOne(p => p.Siparisler)
-                .WithMany(o => o.Odemeler)
-                .HasForeignKey(p => p.SiparisID);
+                .WithOne(o => o.Odeme)
+                .HasForeignKey<Odemeler>(p => p.SiparisID)
+                .OnDelete(DeleteBehavior.Restrict);
 
             // OdemeTutar alanının veritabanında decimal(18,2) olarak tutulmasını sağlar.
             // Bu, parasal değerler için standart ve hatasız bir yöntemdir.
             modelBuilder.Entity<Odemeler>()
                 .Property(p => p.OdemeTutar)
                 .HasPrecision(18, 2);
+
+            // Para alanlarının hepsi decimal(18,2). (Belirtilmezse EF uyarı verir ve sessizce yuvarlayabilir.)
+            modelBuilder.Entity<Siparisler>()
+                .Property(s => s.OdemeTutar)
+                .HasPrecision(18, 2);
+            modelBuilder.Entity<Kullaniciler>()
+                .Property(k => k.Bakiye)
+                .HasPrecision(18, 2);
+
+            // E-posta giriş ve şifre sıfırlamada kimlik olarak kullanılıyor: tekil olmalı.
+            // (SQL Server nvarchar(max) kolona index koyamadığı için uzunluk 256 ile sınırlandı.)
+            modelBuilder.Entity<Kullaniciler>()
+                .Property(k => k.Email)
+                .HasMaxLength(256);
+            modelBuilder.Entity<Kullaniciler>()
+                .HasIndex(k => k.Email)
+                .IsUnique()
+                .HasFilter("[Email] IS NOT NULL");
 
             // --- Siparisler Tablosu Ayarları ---
             // Siparisler ve Müşteri (Kullaniciler) arasında ilişki kurar.

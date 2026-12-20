@@ -29,6 +29,7 @@ public class Siparisler
 
     public bool MusteriOnay { get; set; } 
 
-    public ICollection<Odemeler>? Odemeler { get; set; }
+    // Bir siparişin en fazla bir ödemesi vardır (Odemeler tablosunun anahtarı SiparisID'dir).
+    public Odemeler? Odeme { get; set; }
     public ICollection<Anlasmazliklar>? Anlasmazliklar { get; set; }
 }
