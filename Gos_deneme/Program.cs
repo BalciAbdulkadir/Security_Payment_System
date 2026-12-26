@@ -41,6 +41,9 @@ builder.Services.AddSession(options =>
 //Email servisi
 builder.Services.AddScoped<EmailService>();
 
+// Sistemde bekleyen paranın aktarımı / iadesi / dondurulması
+builder.Services.AddScoped<EscrowService>();
+
 
 //PDF
 builder.Services.AddScoped<PdfService>();

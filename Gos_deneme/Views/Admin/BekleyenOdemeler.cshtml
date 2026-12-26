@@ -1,7 +1,5 @@
 @model IEnumerable<dynamic>
 
-@using Gos_deneme.Helpers
-@inject Gos_deneme.Helpers.SifrelemeHelper SifrelemeServisi
 
 @{
     Layout = "~/Views/Shared/_LayoutAdmin.cshtml"; 
@@ -29,8 +27,6 @@
                     <th>Tutar</th>
                     <th>Ödeme Tarihi</th>
                     <th>Kart No</th>
-                    <th>SKT</th>
-                    <th>CVV</th>
                     
                 </tr>
             </thead>
@@ -42,9 +38,8 @@
                         <td>@odeme.SiparisID</td>
                         <td>@odeme.OdemeTutar ₺</td>
                         <td>@odeme.OdemeGun.ToString("dd.MM.yyyy")</td>
-                        <td>@SifrelemeServisi.Decrypt(odeme.KartNo)</td>
-                        <td>@SifrelemeServisi.Decrypt(odeme.SonKullanmaTarihi)</td>
-                        <td>@SifrelemeServisi.Decrypt(odeme.CVV)</td>
+                        @* Kart bilgisi admin'e bile açık gösterilmez. Eski (şifreli) kayıtlar maskeli bir ifadeyle gösterilir. *@
+                        <td>@(((string?)odeme.KartNo)?.StartsWith("*") == true ? odeme.KartNo : "**** (eski kayıt)")</td>
                         
                             
                         

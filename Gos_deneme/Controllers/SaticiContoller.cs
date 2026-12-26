@@ -71,6 +71,13 @@ namespace Gos_deneme.Controllers
                 return RedirectToAction("SiparisOlustur");
             }
 
+            // Müşteri siparişi ancak bu e-postayla kayıtlı hesabından sahiplenebilir; boş bırakılamaz.
+            if (string.IsNullOrWhiteSpace(siparis.Email))
+            {
+                TempData["ErrorMessage"] = "Müşterinin e-posta adresi zorunludur.";
+                return RedirectToAction("SiparisOlustur");
+            }
+
             // Siparişi oluşturan satıcının ID'sini oturumdan alır.
             var saticiId = int.Parse(HttpContext.Session.GetString("SaticiID"));
 

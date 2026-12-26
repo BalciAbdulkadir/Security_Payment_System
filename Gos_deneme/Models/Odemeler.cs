@@ -12,6 +12,7 @@ namespace Gos_deneme.Models
 
         public string? KartNo { get; set; }
         public string? SonKullanmaTarihi { get; set; }
+        // Artık yazılmıyor (PCI DSS). Kolon, eski kayıtlar/şema uyumu için duruyor; ileride migration ile kaldırılmalı.
         public string? CVV { get; set; }
         public Siparisler Siparisler { get; set; }
     }
