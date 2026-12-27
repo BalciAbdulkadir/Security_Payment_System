@@ -148,7 +148,11 @@
                 </li>
             </ul>
             <span class="navbar-text text-white">
-                Admin | <a href="/Auth/GirisYap" class="text-warning text-decoration-none">Çıkış Yap</a>
+                Admin |
+                @* Eskiden sadece giriş sayfasına link veriyordu; oturum hiç kapanmıyordu. *@
+                <form asp-action="CikisYap" asp-controller="Auth" method="post" class="d-inline">
+                    <button type="submit" class="btn btn-link p-0 text-warning text-decoration-none align-baseline">Çıkış Yap</button>
+                </form>
             </span>
         </div>
     </nav>

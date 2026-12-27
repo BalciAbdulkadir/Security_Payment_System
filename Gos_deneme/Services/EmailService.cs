@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Text.Encodings.Web;
 using System.Net.Mail;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
@@ -24,7 +25,8 @@ namespace Gos_deneme.Services
         }
 
         // E-posta gönderen ana ve genel metot. Diğer tüm metotlar bu metodu kullanır.
-        public async Task SendEmailAsync(string toEmail, string subject, string body)
+        // virtual: testlerde gerçek SMTP'ye gitmeden gönderilen e-postaları yakalamak için.
+        public virtual async Task SendEmailAsync(string toEmail, string subject, string body)
         {
             // E-posta mesaj nesnesini oluşturur ve temel bilgilerini (kimden, kime, konu) ayarlar.
             var mail = new MailMessage();
@@ -69,7 +71,8 @@ namespace Gos_deneme.Services
         public async Task SiparisDurumuGuncelleMailGonder(string toEmail, int siparisId, string yeniDurum)
         {
             string subject = $"Sipariş #{siparisId} Durum Güncellemesi";
-            string body = $"Merhaba, \n\nSiparişinizin durumu '{yeniDurum}' olarak güncellenmiştir.\n\nTeşekkür eder, iyi günler dileriz.";
+            // Durum metni kullanıcı girdisinden gelebileceği için HTML'e kaçışlanarak eklenir.
+            string body = $"Merhaba,<br><br>Siparişinizin durumu '<b>{HtmlEncoder.Default.Encode(yeniDurum)}</b>' olarak güncellenmiştir.<br><br>Teşekkür eder, iyi günler dileriz.";
 
             await SendEmailAsync(toEmail, subject, body);
         }
@@ -78,9 +81,27 @@ namespace Gos_deneme.Services
         public async Task DogrulamaKoduGonder(string toEmail, int siparisId, string kod)
         {
             string subject = $"Sipariş #{siparisId} İçin Ödeme Doğrulama Kodu";
-            string body = $"Merhaba, \n\nÖdemenizi tamamlamak için lütfen aşağıdaki doğrulama kodunu giriniz:\n\n<b>Kod: {kod}</b>\n\nBu kod kısa bir süre için geçerlidir.\n\nTeşekkür eder, iyi günler dileriz.";
+            string body = $"Merhaba,<br><br>Ödemenizi tamamlamak için lütfen aşağıdaki doğrulama kodunu giriniz:<br><br><b>Kod: {kod}</b><br><br>Bu kod 10 dakika geçerlidir. Bu ödemeyi siz başlatmadıysanız kodu kimseyle paylaşmayın.<br><br>Teşekkür eder, iyi günler dileriz.";
 
             await SendEmailAsync(toEmail, subject, body);
+        }
+
+        // Müşteri şikayet açtığında satıcıyı bilgilendirir: ödeme donduruldu, karar admin'de.
+        public async Task AnlasmazlikAcildiBildirAsync(string saticiEmail, int siparisId)
+        {
+            var subject = $"#{siparisId} numaralı sipariş için şikayet açıldı";
+            var body = $"Merhaba,<br><br>Müşteriniz <b>#{siparisId}</b> numaralı sipariş için şikayet açtı. " +
+                       "Ödeme, inceleme tamamlanana kadar donduruldu. Sonuç size ayrıca bildirilecektir.<br><br>Güvenli Ödeme Sistemi";
+            await SendEmailAsync(saticiEmail, subject, body);
+        }
+
+        // Admin anlaşmazlığı sonuçlandırdığında taraflara sonucu bildirir.
+        public async Task AnlasmazlikSonuclandiBildirAsync(string aliciEmail, int siparisId, string sonuc)
+        {
+            var subject = $"#{siparisId} numaralı sipariş: şikayet sonuçlandı";
+            var body = $"Merhaba,<br><br><b>#{siparisId}</b> numaralı siparişle ilgili şikayet sonuçlandı: " +
+                       $"<b>{HtmlEncoder.Default.Encode(sonuc)}</b>.<br><br>Güvenli Ödeme Sistemi";
+            await SendEmailAsync(aliciEmail, subject, body);
         }
 
         // Bir sipariş müşteri tarafından onaylandığında, satıcıya ödemenin yapılacağına dair bildirim gönderir.

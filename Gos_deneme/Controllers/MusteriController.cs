@@ -1,11 +1,12 @@
 ﻿using Gos_deneme.Data;
-using Gos_deneme.Filters;
 using Gos_deneme.Helpers;
 using Gos_deneme.Models;
 using Gos_deneme.Models.ViewModels;
 using Gos_deneme.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Linq;
@@ -16,7 +17,7 @@ namespace Gos_deneme.Controllers
 {
     // Müşterinin panelinde yapabileceği tüm işlemleri (sipariş yönetimi, ödeme, onay vb.) yönetir.
     // Bu controller'daki her action yalnızca "Musteri" rolüyle giriş yapmış kullanıcıya açıktır.
-    [RolGerekli("Musteri")]
+    [Authorize(Roles = "Musteri")]
     public class MusteriController : Controller
     {
         // Sipariş ödeme durumları. Para akışını belirleyen kontroller bu değerlere dayanır.
@@ -47,8 +48,8 @@ namespace Gos_deneme.Controllers
             _escrowService = escrowService;
         }
 
-        // Oturumdaki müşterinin ID'si. [RolGerekli] filtresi oturumun varlığını garanti eder.
-        private int AktifMusteriId => int.Parse(HttpContext.Session.GetString("KullaniciID")!);
+        // Giriş yapmış müşterinin ID'si. [Authorize] girişin varlığını garanti eder.
+        private int AktifMusteriId => User.KullaniciId();
 
         private static bool DurumEsit(string? durum, string beklenen) =>
             string.Equals(durum, beklenen, StringComparison.OrdinalIgnoreCase);
@@ -78,7 +79,7 @@ namespace Gos_deneme.Controllers
             var musteriId = AktifMusteriId;
             // Müşteriye ait ve ödeme bekleyen siparişleri filtreler.
             var bekleyenSiparisler = _context.Siparisler
-                .Where(s => s.MusteriID == musteriId && s.OdemeDurumu == "Ödeme Bekleniyor")
+                .Where(s => s.MusteriID == musteriId && s.OdemeDurumu == OdemeDurumlari.OdemeBekleniyor)
                 .ToList();
 
             return View(bekleyenSiparisler);
@@ -115,6 +116,7 @@ namespace Gos_deneme.Controllers
         // Formdan gelen sipariş ID'sini alıp müşterinin hesabına ekler.
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting(HizSiniri.Hassas)]
         public IActionResult SiparisEkle(int siparisID)
         {
             var musteriID = AktifMusteriId;
@@ -180,12 +182,22 @@ namespace Gos_deneme.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         // CVV parametresi bilerek alınmıyor: form gönderse bile sunucuya bağlanmaz, hiçbir yere yazılmaz.
-        public async Task<IActionResult> OdemeYap(int siparisID, string kartNo, string sonKullanmaTarih)
+        [EnableRateLimiting(HizSiniri.Hassas)]
+        public async Task<IActionResult> OdemeYap(int siparisID, string kartNo, string sonKullanmaAy, string sonKullanmaTarih)
         {
-            var kartRakamlari = new string((kartNo ?? "").Where(char.IsDigit).ToArray());
-            if (kartRakamlari.Length < 12 || kartRakamlari.Length > 19)
+            var kartRakamlari = KartDogrulama.SadeceRakamlar(kartNo);
+            if (!KartDogrulama.KartNoGecerli(kartRakamlari))
             {
                 TempData["ErrorMessage"] = "Kart numarası geçersiz.";
+                return RedirectToAction("OdemeYap", new { id = siparisID });
+            }
+
+            // Eskiden sadece yıl kaydediliyordu, ay hiç okunmuyordu. Artık ikisi birlikte
+            // doğrulanıyor ve süresi geçmiş kart reddediliyor.
+            var skt = KartDogrulama.SonKullanmaTarihiDogrula(sonKullanmaAy, sonKullanmaTarih, DateTime.Today);
+            if (skt == null)
+            {
+                TempData["ErrorMessage"] = "Son kullanma tarihi geçersiz veya kartın süresi dolmuş.";
                 return RedirectToAction("OdemeYap", new { id = siparisID });
             }
 
@@ -215,8 +227,8 @@ namespace Gos_deneme.Controllers
                 OdemeTutar = siparis.OdemeTutar ?? 0,
                 // Gerçek bir ödeme sağlayıcısı olmadığı için tam kart numarasına ihtiyaç yok:
                 // sadece maskelenmiş hali (son 4 hane) saklanır.
-                KartNo = KartNoMaskele(kartRakamlari),
-                SonKullanmaTarihi = _sifrelemeHelper.Encrypt(sonKullanmaTarih),
+                KartNo = KartDogrulama.Maskele(kartRakamlari),
+                SonKullanmaTarihi = _sifrelemeHelper.Encrypt(skt),
                 // CVV, PCI DSS gereği (yetkilendirmeden sonra, şifreli dahil) hiçbir koşulda saklanmaz.
                 CVV = null
             };
@@ -257,6 +269,7 @@ namespace Gos_deneme.Controllers
         // Girilen doğrulama kodunu kontrol eder.
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting(HizSiniri.Hassas)]
         public async Task<IActionResult> DogrulamaKoduGir(string girilenKod)
         {
             var dogruKod = HttpContext.Session.GetString(SessionOdemeKodu);
@@ -299,9 +312,6 @@ namespace Gos_deneme.Controllers
             return RedirectToAction("Index");
         }
 
-        private static string KartNoMaskele(string rakamlar) =>
-            "**** **** **** " + rakamlar[^4..];
-
         private void OdemeKoduOturumunuTemizle()
         {
             HttpContext.Session.Remove(SessionOdemeKodu);
@@ -342,9 +352,9 @@ namespace Gos_deneme.Controllers
                 return NotFound();
             }
 
-            if (string.IsNullOrWhiteSpace(neden))
+            if (string.IsNullOrWhiteSpace(neden) || neden.Length > 2000)
             {
-                TempData["ErrorMessage"] = "Şikayet nedeni boş olamaz.";
+                TempData["ErrorMessage"] = "Şikayet nedeni 1-2000 karakter olmalıdır.";
                 return RedirectToAction("AnlasmazlikOlustur", new { siparisID });
             }
 
@@ -358,12 +368,20 @@ namespace Gos_deneme.Controllers
             {
                 SiparisID = siparisID,
                 AnlasmazlikTarih = DateTime.Now,
-                AnlasmazlikDurumu = "Beklemede",
+                AnlasmazlikDurumu = AnlasmazlikDurumlari.Beklemede,
                 AnlasmazlikNedeni = neden
             };
 
             _context.Anlasmazliklar.Add(yeniAnlasmazlik);
             await _context.SaveChangesAsync();
+
+            // Satıcı, parasının neden beklediğini e-postayla öğrenir.
+            var satici = await _context.Siparisler.Where(s => s.SiparisID == siparisID)
+                .Select(s => s.Satici!.Email).FirstOrDefaultAsync();
+            if (!string.IsNullOrEmpty(satici))
+            {
+                await _emailService.AnlasmazlikAcildiBildirAsync(satici, siparisID);
+            }
 
             TempData["SuccessMessage"] = $"Sipariş #{siparisID} için şikayetiniz alındı. Ödeme, inceleme bitene kadar donduruldu.";
             return RedirectToAction("Index");

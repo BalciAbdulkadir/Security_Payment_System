@@ -22,7 +22,10 @@
                 <div class="mb-3">
                     <label class="form-label fw-bold">Sipariş Durumu</label>
                     <select class="form-select" name="SiparisDurum" required>
-                        <option selected value="Kargoya Verildi">Kargoya Verildi</option>
+                        @foreach (var durum in SiparisDurumlari.SaticininSecebilecegi)
+                        {
+                            <option value="@durum">@durum</option>
+                        }
                     </select>
                 </div>
 
